@@ -443,7 +443,8 @@ export function QuickControlsTab({
     <>
       {allOff ? (
         <section class="ytpp-off-callout" aria-label="Default off onboarding">
-          <div style={{ minWidth: 0 }}>
+          <div class="ytpp-off-callout-dots ytpp-dot-matrix" aria-hidden="true" />
+          <div style={{ minWidth: 0, position: 'relative' }}>
             <p class="ytpp-off-callout-title">All features are OFF by default</p>
             <p class="ytpp-off-callout-desc">
               Zero footprint on YouTube until you opt in. Toggle modules below or in Dashboard.
@@ -452,6 +453,7 @@ export function QuickControlsTab({
           <button
             type="button"
             class="ytpp-btn ytpp-btn-primary ytpp-btn-sm"
+            style={{ position: 'relative' }}
             onClick={() => void openDashboard('overview')}
           >
             <IconExternalLink size={12} />

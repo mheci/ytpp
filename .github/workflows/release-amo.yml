@@ -123,7 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          TITLE="YTPP — Prism for YouTube ${TAG}"
+          TITLE="YTPP — Nothing (YT) ${TAG}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/artifacts/* --clobber
           else

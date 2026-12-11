@@ -327,17 +327,20 @@ export function BackupView({
         </div>
       </section>
 
-      <section class="ytpp-card ytpp-card-pad ytpp-prism-hero-card" aria-label="About YTPP Prism">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '10px' }}>
+      <section class="ytpp-card ytpp-card-pad ytpp-nothing-hero-card" aria-label="About YTPP Nothing (YT)">
+        <div class="ytpp-nothing-hero-dots ytpp-dot-matrix" aria-hidden="true" />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '10px', position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <BrandMark size={40} idPrefix="about-prism" />
+            <BrandMark size={40} />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-                <strong style={{ fontSize: '15px', letterSpacing: '-0.01em' }}>
-                  YTPP — Prism for YouTube
+                <strong class="ytpp-mono" style={{ fontSize: '15px', letterSpacing: '0.04em' }}>
+                  YTPP — Nothing (YT)
                 </strong>
-                <span class="ytpp-prism-pill">PRISM</span>
-                <span class="ytpp-badge ytpp-mono">v{version}</span>
+                <span class="ytpp-nothing-pill">
+                  <span class="ytpp-red-dot" aria-hidden="true" />
+                  <span>v{version}</span>
+                </span>
               </div>
               <div class="ytpp-toggle-desc" style={{ marginTop: '2px' }}>
                 Precision Control for YouTube on Firefox MV3 (Gecko 128+ Desktop &amp; Android)
@@ -367,7 +370,7 @@ export function BackupView({
           </div>
         </div>
 
-        <p class="ytpp-toggle-desc" style={{ margin: 0 }}>
+        <p class="ytpp-toggle-desc" style={{ margin: 0, position: 'relative' }}>
           AMO-signed Firefox MV3 WebExtension with zero telemetry, local IndexedDB session history &amp;
           smart resume, k-anonymous SponsorBlock, {ELEMENT_CATALOG.length}-rule zero-FOUC Element Controller,
           Playback Quality &amp; Codec Lock, Audio &amp; Visual Playback Guards, and automatic signed Firefox

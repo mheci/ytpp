@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand-banner.svg" alt="YTPP — Prism for YouTube: Precision Control for YouTube on Firefox" width="100%" />
+  <img src="assets/brand-banner.svg" alt="YTPP — Nothing (YT): Zero-Footprint YouTube Control for Firefox MV3" width="100%" />
 </p>
 
 <p align="center">
@@ -7,18 +7,18 @@
     <img src="https://github.com/mheci/ytpp/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
   </a>
   <a href="https://github.com/mheci/ytpp/releases">
-    <img src="https://img.shields.io/badge/version-2.0.1-a855f7?style=flat" alt="Version 2.0.1" />
+    <img src="https://img.shields.io/badge/version-2.1.0-d71921?style=flat" alt="Version 2.1.0" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-10b981?style=flat" alt="MIT License" />
+    <img src="https://img.shields.io/badge/license-MIT-111111?style=flat" alt="MIT License" />
   </a>
-  <img src="https://img.shields.io/badge/Firefox-MV3%20(128%2B)-ff2d46?style=flat" alt="Firefox MV3 128+" />
-  <img src="https://img.shields.io/badge/telemetry-none-0ea5e9?style=flat" alt="Zero Telemetry" />
+  <img src="https://img.shields.io/badge/Firefox-MV3%20(128%2B)-000000?style=flat" alt="Firefox MV3 128+" />
+  <img src="https://img.shields.io/badge/telemetry-none-111111?style=flat" alt="Zero Telemetry" />
 </p>
 
-**YTPP — Prism for YouTube** is a privacy-first, Firefox-native Manifest V3 WebExtension that transforms YouTube into a fast, distraction-free, high-signal viewing and research workspace.
+**YTPP — Nothing (YT)** is a privacy-first, Firefox-native Manifest V3 WebExtension styled in a stark pure-OLED monochrome + dot-matrix aesthetic that transforms YouTube into a fast, distraction-free, high-signal workspace.
 
-> **v2.0.0 Zero-Footprint Philosophy**: Every feature module starts **strictly OFF by default** (`0` injected `<style>` tags, `0` DOM mutations, `0` background API calls). Enable only the exact controls you want from the Popup or full-page **Obsidian Precision** Dashboard.
+> **Zero-Footprint Philosophy**: Every feature module starts **strictly OFF by default** (`0` injected `<style>` tags, `0` DOM mutations, `0` background API calls). Enable only the exact controls you want from the Popup or full-page **Nothing (YT)** Dashboard.
 
 ---
 

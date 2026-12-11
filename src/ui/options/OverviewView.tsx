@@ -172,6 +172,7 @@ export function OverviewView({
     <>
       <section class="ytpp-kpi-grid" aria-label="Key metrics">
         <div class="ytpp-card ytpp-kpi-card">
+          <div class="ytpp-kpi-dots ytpp-dot-matrix" aria-hidden="true" />
           <div class="ytpp-kpi-label">
             <span>Total Watch Time</span>
             <IconBarChart size={14} />
@@ -181,6 +182,7 @@ export function OverviewView({
         </div>
 
         <div class="ytpp-card ytpp-kpi-card">
+          <div class="ytpp-kpi-dots ytpp-dot-matrix" aria-hidden="true" />
           <div class="ytpp-kpi-label">
             <span>Videos Watched</span>
             <IconHistory size={14} />
@@ -192,22 +194,22 @@ export function OverviewView({
         </div>
 
         <div class="ytpp-card ytpp-kpi-card">
+          <div class="ytpp-kpi-dots ytpp-dot-matrix" aria-hidden="true" />
           <div class="ytpp-kpi-label">
             <span>Unfinished Queue</span>
             <IconPlay size={14} />
           </div>
-          <div class="ytpp-kpi-value ytpp-num" style={{ color: 'var(--ytpp-accent)' }}>
-            {unfinishedCount}
-          </div>
+          <div class="ytpp-kpi-value ytpp-num">{unfinishedCount}</div>
           <div class="ytpp-kpi-sub">Ready for 1-click smart resume</div>
         </div>
 
         <div class="ytpp-card ytpp-kpi-card">
+          <div class="ytpp-kpi-dots ytpp-dot-matrix" aria-hidden="true" />
           <div class="ytpp-kpi-label">
             <span>SponsorBlock Saved</span>
             <IconShield size={14} />
           </div>
-          <div class="ytpp-kpi-value ytpp-num" style={{ color: 'var(--ytpp-emerald)' }}>
+          <div class="ytpp-kpi-value ytpp-num" style={{ color: 'var(--ytpp-accent)' }}>
             {formatDurationHuman(timeSavedSec)}
           </div>
           <div class="ytpp-kpi-sub">{segmentsSkipped} segments skipped</div>

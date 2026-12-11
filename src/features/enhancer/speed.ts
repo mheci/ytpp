@@ -85,7 +85,7 @@ const SPEED_PILL_CSS = `
   transform: translateX(-50%);
   z-index: 2147483645;
   pointer-events: none !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 :host([data-in-player="true"]) {
   position: absolute;
@@ -97,21 +97,21 @@ const SPEED_PILL_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 13px;
-  border-radius: 10px;
-  background: rgba(17, 19, 25, 0.94);
-  color: #f8fafc;
-  font-size: 12.5px;
-  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(10px);
+  letter-spacing: 0.1em;
+  border: 1px solid #262626;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
   pointer-events: none !important;
 }
 .ytpp-boost-chevron {
-  color: #ff2d46;
+  color: #d71921;
   font-weight: 700;
 }
 `;

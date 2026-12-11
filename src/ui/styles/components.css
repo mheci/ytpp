@@ -1,12 +1,11 @@
 /* ==========================================================================
-   YTPP v2.0 — Obsidian Precision UI Primitives
+   YTPP v2.1 — Nothing (YT) UI Primitives (20px Widgets, 999px Capsules)
    ========================================================================== */
 
 .ytpp-card {
   background: var(--ytpp-surface);
   border: 1px solid var(--ytpp-border);
   border-radius: var(--ytpp-radius-md);
-  box-shadow: var(--ytpp-shadow-sm);
 }
 
 .ytpp-card-pad {
@@ -15,72 +14,70 @@
 
 .ytpp-section-title {
   margin: 0 0 12px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-family: var(--ytpp-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ytpp-text-secondary);
+  color: var(--ytpp-text-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-/* Buttons */
+/* Capsule Buttons */
 .ytpp-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid var(--ytpp-border);
-  background: var(--ytpp-surface-2);
+  border: 1px solid var(--ytpp-border-strong);
+  background: var(--ytpp-surface-elevated);
   color: var(--ytpp-text);
-  border-radius: var(--ytpp-radius-sm);
-  padding: 6px 11px;
-  font-size: 12.5px;
-  font-weight: 500;
+  border-radius: var(--ytpp-radius-pill);
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
   transition: background var(--ytpp-transition), border-color var(--ytpp-transition),
-    color var(--ytpp-transition), transform var(--ytpp-transition);
+    color var(--ytpp-transition), opacity var(--ytpp-transition);
   white-space: nowrap;
   text-decoration: none;
 }
 
 .ytpp-btn:hover:not(:disabled) {
   background: var(--ytpp-surface-hover);
-  border-color: var(--ytpp-border-strong);
-}
-
-.ytpp-btn:active:not(:disabled) {
-  transform: translateY(0.5px);
+  border-color: var(--ytpp-text-muted);
 }
 
 .ytpp-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .ytpp-btn-primary {
-  background: var(--ytpp-accent);
-  border-color: transparent;
-  color: #ffffff;
+  background: var(--ytpp-contrast-bg);
+  border-color: var(--ytpp-contrast-bg);
+  color: var(--ytpp-contrast-fg);
 }
 
 .ytpp-btn-primary:hover:not(:disabled) {
-  background: var(--ytpp-accent-hover);
-  border-color: transparent;
+  background: var(--ytpp-contrast-bg);
+  border-color: var(--ytpp-contrast-bg);
+  opacity: 0.88;
 }
 
 .ytpp-btn-danger {
   background: var(--ytpp-danger-soft);
-  border-color: rgba(239, 68, 68, 0.34);
-  color: var(--ytpp-danger);
+  border-color: var(--ytpp-accent-border);
+  color: var(--ytpp-accent);
 }
 
 .ytpp-btn-danger:hover:not(:disabled) {
-  background: var(--ytpp-danger);
-  border-color: var(--ytpp-danger);
+  background: var(--ytpp-accent);
+  border-color: var(--ytpp-accent);
   color: #ffffff;
 }
 
@@ -91,40 +88,42 @@
 }
 
 .ytpp-btn-ghost:hover:not(:disabled) {
-  background: var(--ytpp-surface-2);
+  background: var(--ytpp-surface-elevated);
   color: var(--ytpp-text);
   border-color: transparent;
 }
 
 .ytpp-btn-sm {
-  padding: 4px 9px;
-  font-size: 11.5px;
-  border-radius: var(--ytpp-radius-xs);
+  padding: 4px 10px;
+  font-size: 11px;
 }
 
 .ytpp-btn-icon {
-  padding: 6px;
+  padding: 0;
   width: 30px;
   height: 30px;
 }
 
 .ytpp-btn-icon-sm {
-  padding: 4px;
+  padding: 0;
   width: 26px;
   height: 26px;
 }
 
-/* Badges */
+/* Badges — crisp monochrome capsules + Nothing Red */
 .ytpp-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
+  gap: 5px;
+  padding: 2px 8px;
   border-radius: var(--ytpp-radius-pill);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.3;
-  background: var(--ytpp-surface-2);
+  font-family: var(--ytpp-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  background: var(--ytpp-surface-elevated);
   color: var(--ytpp-text-secondary);
   border: 1px solid var(--ytpp-border);
   white-space: nowrap;
@@ -134,6 +133,12 @@
   background: var(--ytpp-accent-soft);
   color: var(--ytpp-accent);
   border-color: var(--ytpp-accent-border);
+}
+
+.ytpp-badge-contrast {
+  background: var(--ytpp-contrast-bg);
+  color: var(--ytpp-contrast-fg);
+  border-color: var(--ytpp-contrast-bg);
 }
 
 .ytpp-badge-emerald {
@@ -148,18 +153,21 @@
   border-color: var(--ytpp-amber-border);
 }
 
-.ytpp-prism-pill {
+.ytpp-nothing-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  gap: 4px;
+  padding: 1px 7px;
   border-radius: var(--ytpp-radius-pill);
-  background: var(--ytpp-prism-gradient);
-  color: #ffffff;
-  font-size: 9px;
+  background: var(--ytpp-surface-elevated);
+  border: 1px solid var(--ytpp-border-strong);
+  color: var(--ytpp-text);
+  font-family: var(--ytpp-font-mono);
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .ytpp-telemetry-bar {
@@ -167,8 +175,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 6px 9px;
-  border-radius: var(--ytpp-radius-xs);
+  padding: 6px 10px;
+  border-radius: var(--ytpp-radius-pill);
   background: var(--ytpp-bg-subtle);
   border: 1px solid var(--ytpp-border);
   font-size: 11px;
@@ -179,7 +187,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--ytpp-emerald);
+  background: var(--ytpp-accent);
   flex-shrink: 0;
 }
 
@@ -187,7 +195,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: var(--ytpp-radius-sm);
   background: var(--ytpp-amber-soft);
   border: 1px solid var(--ytpp-amber-border);
@@ -196,23 +204,23 @@
   line-height: 1.4;
 }
 
-.ytpp-prism-hero-card {
+.ytpp-nothing-hero-card {
   position: relative;
   overflow: hidden;
   border-color: var(--ytpp-border-strong);
 }
 
-.ytpp-prism-hero-card::before {
-  content: '';
+.ytpp-nothing-hero-dots {
   position: absolute;
   top: 0;
-  left: 0;
   right: 0;
-  height: 2px;
-  background: var(--ytpp-prism-gradient);
+  width: 140px;
+  height: 100%;
+  pointer-events: none;
+  color: var(--ytpp-text);
 }
 
-/* Toggle Switch — unified single primary accent (#ff2d46) */
+/* Nothing OS Toggle Switch: stark contrast track + iconic #d71921 Nothing Red knob when ON! */
 .ytpp-toggle-row {
   display: flex;
   align-items: center;
@@ -262,10 +270,10 @@
 }
 
 .ytpp-switch-track {
-  width: 36px;
-  height: 20px;
+  width: 40px;
+  height: 22px;
   border-radius: var(--ytpp-radius-pill);
-  background: var(--ytpp-surface-hover);
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border-strong);
   position: relative;
   transition: background var(--ytpp-transition), border-color var(--ytpp-transition);
@@ -273,23 +281,23 @@
 
 .ytpp-switch-thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform var(--ytpp-transition);
+  background: var(--ytpp-switch-off-knob);
+  transition: transform var(--ytpp-transition), background var(--ytpp-transition);
 }
 
 .ytpp-switch input:checked + .ytpp-switch-track {
-  background: var(--ytpp-accent);
-  border-color: var(--ytpp-accent);
+  background: var(--ytpp-contrast-bg);
+  border-color: var(--ytpp-contrast-bg);
 }
 
 .ytpp-switch input:checked + .ytpp-switch-track .ytpp-switch-thumb {
-  transform: translateX(16px);
+  transform: translateX(18px);
+  background: var(--ytpp-accent);
 }
 
 .ytpp-switch input:focus-visible + .ytpp-switch-track {
@@ -297,7 +305,7 @@
 }
 
 .ytpp-switch input:disabled + .ytpp-switch-track {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -305,7 +313,7 @@
 .ytpp-input,
 .ytpp-select {
   width: 100%;
-  background: var(--ytpp-bg-subtle);
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border-strong);
   border-radius: var(--ytpp-radius-sm);
   padding: 7px 10px;
@@ -321,14 +329,13 @@
 
 .ytpp-input:focus,
 .ytpp-select:focus {
-  border-color: var(--ytpp-accent);
+  border-color: var(--ytpp-text);
   outline: none;
-  box-shadow: 0 0 0 2px var(--ytpp-accent-soft);
 }
 
 .ytpp-input-sm,
 .ytpp-select-sm {
-  padding: 5px 8px;
+  padding: 5px 9px;
   font-size: 12px;
 }
 
@@ -340,15 +347,16 @@
 
 .ytpp-search-icon {
   position: absolute;
-  left: 10px;
+  left: 11px;
   color: var(--ytpp-text-muted);
   pointer-events: none;
   display: flex;
 }
 
 .ytpp-search-input {
-  padding-left: 32px;
-  padding-right: 28px;
+  padding-left: 34px;
+  padding-right: 30px;
+  border-radius: var(--ytpp-radius-pill);
 }
 
 .ytpp-search-clear {
@@ -359,7 +367,7 @@
   color: var(--ytpp-text-muted);
   cursor: pointer;
   padding: 3px;
-  border-radius: 4px;
+  border-radius: 50%;
   display: flex;
 }
 
@@ -373,9 +381,9 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 5px;
+  height: 4px;
   border-radius: var(--ytpp-radius-pill);
-  background: var(--ytpp-surface-hover);
+  background: var(--ytpp-border-strong);
   cursor: pointer;
 }
 
@@ -384,7 +392,7 @@
   height: 14px;
   border-radius: 50%;
   background: var(--ytpp-accent);
-  border: 2px solid var(--ytpp-surface);
+  border: 2px solid var(--ytpp-contrast-bg);
   cursor: pointer;
 }
 
@@ -394,17 +402,17 @@
   height: 14px;
   border-radius: 50%;
   background: var(--ytpp-accent);
-  border: 2px solid var(--ytpp-surface);
+  border: 2px solid var(--ytpp-contrast-bg);
   cursor: pointer;
 }
 
-/* Segmented Pills */
+/* Capsule Segmented Controls */
 .ytpp-segmented {
   display: inline-flex;
-  background: var(--ytpp-bg-subtle);
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border);
-  border-radius: var(--ytpp-radius-sm);
-  padding: 2px;
+  border-radius: var(--ytpp-radius-pill);
+  padding: 3px;
   gap: 2px;
 }
 
@@ -412,10 +420,11 @@
   border: none;
   background: transparent;
   color: var(--ytpp-text-secondary);
-  padding: 4px 9px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--ytpp-radius-pill);
+  font-family: var(--ytpp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -430,29 +439,24 @@
 
 .ytpp-seg-btn[aria-pressed='true'],
 .ytpp-seg-btn.is-active {
-  background: var(--ytpp-surface);
-  color: var(--ytpp-text);
-  box-shadow: var(--ytpp-shadow-sm);
+  background: var(--ytpp-contrast-bg);
+  color: var(--ytpp-contrast-fg);
 }
 
 /* Progress Bar */
 .ytpp-progress {
   width: 100%;
   height: 4px;
-  background: var(--ytpp-surface-hover);
+  background: var(--ytpp-surface-elevated);
   border-radius: var(--ytpp-radius-pill);
   overflow: hidden;
 }
 
 .ytpp-progress-fill {
   height: 100%;
-  background: var(--ytpp-accent);
+  background: var(--ytpp-contrast-bg);
   border-radius: var(--ytpp-radius-pill);
   transition: width 200ms ease;
-}
-
-.ytpp-progress-fill-emerald {
-  background: var(--ytpp-emerald);
 }
 
 /* Toast Banner */
@@ -461,25 +465,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--ytpp-radius-sm);
-  font-size: 12px;
-  font-weight: 500;
-  background: var(--ytpp-surface-2);
+  padding: 8px 13px;
+  border-radius: var(--ytpp-radius-pill);
+  font-family: var(--ytpp-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border-strong);
   color: var(--ytpp-text);
 }
 
 .ytpp-toast-success {
-  background: var(--ytpp-emerald-soft);
-  border-color: var(--ytpp-emerald-border);
-  color: var(--ytpp-emerald);
+  border-color: var(--ytpp-contrast-bg);
+  color: var(--ytpp-text);
 }
 
 .ytpp-toast-error {
   background: var(--ytpp-danger-soft);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: var(--ytpp-danger);
+  border-color: var(--ytpp-accent-border);
+  color: var(--ytpp-accent);
 }
 
 /* Empty State */
@@ -493,10 +497,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--ytpp-radius-md);
-  background: var(--ytpp-surface-2);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ytpp-surface-elevated);
+  border: 1px solid var(--ytpp-border);
   color: var(--ytpp-text-muted);
   margin-bottom: 10px;
 }
@@ -520,24 +525,25 @@
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--ytpp-border-strong);
 }
 
 /* Pill row */
 .ytpp-pill-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .ytpp-pill {
-  border: 1px solid var(--ytpp-border);
-  background: var(--ytpp-surface-2);
+  border: 1px solid var(--ytpp-border-strong);
+  background: var(--ytpp-surface-elevated);
   color: var(--ytpp-text-secondary);
   border-radius: var(--ytpp-radius-pill);
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 500;
+  padding: 4px 11px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--ytpp-transition), color var(--ytpp-transition),
@@ -546,13 +552,13 @@
 
 .ytpp-pill:hover {
   color: var(--ytpp-text);
-  border-color: var(--ytpp-border-strong);
+  border-color: var(--ytpp-text-muted);
 }
 
 .ytpp-pill.is-active {
-  background: var(--ytpp-accent-soft);
-  border-color: var(--ytpp-accent-border);
-  color: var(--ytpp-accent);
+  background: var(--ytpp-contrast-bg);
+  border-color: var(--ytpp-contrast-bg);
+  color: var(--ytpp-contrast-fg);
 }
 
 /* Keyword chip */
@@ -560,9 +566,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: var(--ytpp-radius-xs);
-  background: var(--ytpp-surface-2);
+  padding: 3px 10px;
+  border-radius: var(--ytpp-radius-pill);
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border-strong);
   font-family: var(--ytpp-font-mono);
   font-size: 11.5px;
@@ -579,9 +585,12 @@
 }
 
 .ytpp-field-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ytpp-text);
+  font-family: var(--ytpp-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ytpp-text-secondary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -595,5 +604,5 @@
 
 .ytpp-field-error {
   font-size: 11.5px;
-  color: var(--ytpp-danger);
+  color: var(--ytpp-accent);
 }

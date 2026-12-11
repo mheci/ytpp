@@ -29,13 +29,12 @@ const SUBMIT_DRAWER_STYLES = `
 .ytpp-sb-drawer {
   pointer-events: auto;
   width: min(360px, calc(100vw - 32px));
-  background: rgba(17, 19, 25, 0.96);
-  backdrop-filter: blur(16px);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  padding: 16px;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #262626;
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -49,29 +48,40 @@ const SUBMIT_DRAWER_STYLES = `
 }
 
 .ytpp-sb-heading {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
+  color: #ffffff;
   margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
+.ytpp-sb-heading-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d71921;
+  flex-shrink: 0;
+}
+
 .ytpp-sb-close {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
-  border-radius: 8px;
-  padding: 5px;
+  border: 1px solid #262626;
+  background: #111111;
+  color: #8c8c8c;
+  border-radius: 999px;
+  padding: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .ytpp-sb-close:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: #1a1a1a;
+  border-color: #404040;
   color: #ffffff;
 }
 
@@ -88,11 +98,12 @@ const SUBMIT_DRAWER_STYLES = `
 }
 
 .ytpp-sb-label {
-  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #8c8c8c;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
 .ytpp-sb-input-group {
@@ -104,34 +115,38 @@ const SUBMIT_DRAWER_STYLES = `
 .ytpp-sb-select {
   width: 100%;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  color: #f8fafc;
+  background: #111111;
+  border: 1px solid #262626;
+  border-radius: 10px;
+  color: #ffffff;
   padding: 7px 10px;
   font-size: 13px;
+}
+
+.ytpp-sb-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .ytpp-sb-select option {
-  background: #141620;
-  color: #f8fafc;
+  background: #111111;
+  color: #ffffff;
 }
 
 .ytpp-sb-input:focus,
 .ytpp-sb-select:focus {
   outline: none;
-  border-color: #ff2d46;
+  border-color: #ffffff;
 }
 
 .ytpp-sb-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f8fafc;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 12.5px;
+  border: 1px solid #262626;
+  background: #111111;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -139,23 +154,24 @@ const SUBMIT_DRAWER_STYLES = `
 }
 
 .ytpp-sb-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
+  background: #1a1a1a;
+  border-color: #404040;
 }
 
 .ytpp-sb-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .ytpp-sb-btn--primary {
-  background: #ff2d46;
-  border-color: #ff2d46;
-  color: #ffffff;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
 }
 
 .ytpp-sb-btn--primary:hover:not(:disabled) {
-  background: #e11d38;
-  border-color: #e11d38;
+  background: #e5e5e5;
+  border-color: #e5e5e5;
 }
 
 .ytpp-sb-footer {
@@ -168,36 +184,38 @@ const SUBMIT_DRAWER_STYLES = `
 
 .ytpp-sb-desc {
   font-size: 12px;
-  color: #94a3b8;
+  color: #8c8c8c;
   line-height: 1.35;
 }
 
 .ytpp-sb-status {
-  font-size: 12px;
-  padding: 7px 10px;
-  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  padding: 8px 12px;
+  border-radius: 10px;
   display: none;
 }
 
 .ytpp-sb-status--error {
   display: block;
-  background: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+  background: #111111;
+  border: 1px solid #d71921;
+  color: #ffffff;
 }
 
 .ytpp-sb-status--success {
   display: block;
-  background: rgba(34, 197, 94, 0.16);
-  border: 1px solid rgba(34, 197, 94, 0.45);
-  color: #86efac;
+  background: #111111;
+  border: 1px solid #ffffff;
+  color: #ffffff;
 }
 
 .ytpp-sb-status--info {
   display: block;
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid rgba(59, 130, 246, 0.45);
-  color: #93c5fd;
+  background: #111111;
+  border: 1px solid #262626;
+  color: #8c8c8c;
 }
 
 .ytpp-sb-hidden {
@@ -366,10 +384,11 @@ export class SponsorBlockSubmitUI {
   }
 
   private buildDrawer(): HTMLDivElement {
+    const dot = createEl('span', { className: 'ytpp-sb-heading-dot' }, [], this.doc);
     const title = createEl(
       'h3',
-      { className: 'ytpp-sb-heading', text: 'Submit SponsorBlock Segment' },
-      [],
+      { className: 'ytpp-sb-heading' },
+      [dot, 'Submit SponsorBlock Segment'],
       this.doc,
     );
     const closeIcon = createSvgIcon('0 0 24 24', ['M18 6 6 18', 'M6 6l12 12'], 15, this.doc);

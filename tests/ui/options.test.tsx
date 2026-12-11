@@ -19,7 +19,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('OptionsApp Dashboard UI (v2.0.0 Obsidian Precision)', () => {
+describe('OptionsApp Dashboard UI (v2.1.0 Nothing YT)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
 
@@ -117,7 +117,7 @@ describe('OptionsApp Dashboard UI (v2.0.0 Obsidian Precision)', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '2.0.0' }),
+        getManifest: () => ({ version: '2.1.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           switch (msg.type) {
             case 'SETTINGS_GET':
@@ -359,8 +359,9 @@ describe('OptionsApp Dashboard UI (v2.0.0 Obsidian Precision)', () => {
     render(<OptionsApp />, container);
     await flushUi();
 
-    expect(container.textContent).toContain('PRISM');
-    expect(container.querySelector('svg[aria-label="YTPP Prism Emblem"]')).toBeTruthy();
+    expect(container.textContent).toContain('(YT)');
+    expect(container.textContent).toContain('NOTHING');
+    expect(container.querySelector('svg[aria-label="YTPP Nothing (YT) Emblem"]')).toBeTruthy();
 
     clickNav('Playback & Guards');
     await flushUi();
@@ -412,11 +413,11 @@ describe('OptionsApp Dashboard UI (v2.0.0 Obsidian Precision)', () => {
     expect(h264Switch?.disabled).toBe(true);
     expect(container.textContent).toContain('Safety Guard Active');
 
-    // Verify Backup & Privacy v2.0.0 + Turn Off All Features button
+    // Verify Backup & Privacy v2.1.0 Nothing (YT) + Turn Off All Features button
     clickNav('Backup & Privacy');
     await flushUi();
-    expect(container.textContent).toContain('YTPP — Prism for YouTube');
-    expect(container.textContent).toContain('v2.0.0');
+    expect(container.textContent).toContain('YTPP — Nothing (YT)');
+    expect(container.textContent).toContain('v2.1.0');
     expect(container.querySelector('a[href="https://github.com/mheci/ytpp"]')).toBeTruthy();
     expect(container.textContent).toContain('Turn Off All Features');
 

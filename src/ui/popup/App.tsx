@@ -176,20 +176,20 @@ export function PopupApp(): JSX.Element {
   const todayWatchSec =
     analytics?.daily.find((d) => d.date === getTodayKey())?.activeWatchTimeSec ?? 0;
 
-  const shortVersion = `v${getExtensionVersion().split('.').slice(0, 2).join('.')}`;
+  const shortVersion = getExtensionVersion().split('.').slice(0, 2).join('.');
 
   return (
     <div class="ytpp-popup">
       <header class="ytpp-popup-header">
         <div class="ytpp-popup-brand">
-          <BrandMark size={22} idPrefix="popup-prism" className="ytpp-popup-logo" />
+          <BrandMark size={24} className="ytpp-popup-logo" />
           <div class="ytpp-popup-title-wrap">
-            <h1 class="ytpp-popup-title" title={`YTPP — Prism for YouTube v${getExtensionVersion()}`}>
-              YTPP
+            <span class="ytpp-red-dot" aria-hidden="true" />
+            <h1 class="ytpp-popup-title" title={`YTPP — Nothing (YT) v${getExtensionVersion()}`}>
+              YTPP ({shortVersion})
             </h1>
-            <span class="ytpp-popup-ver ytpp-mono">{shortVersion}</span>
           </div>
-          <span class={`ytpp-badge ${tabContext.isYouTube ? 'ytpp-badge-accent' : ''}`}>
+          <span class={`ytpp-badge ${tabContext.isYouTube ? 'ytpp-badge-contrast' : ''}`}>
             {formatPageTypeLabel(tabContext.pageType)}
           </span>
         </div>
@@ -313,14 +313,14 @@ export function PopupApp(): JSX.Element {
           </span>
         </div>
         <div class="ytpp-mini-stat">
-          <span class="ytpp-mini-stat-label">Unfinished</span>
+          <span class="ytpp-mini-stat-label">Queue</span>
           <span class="ytpp-mini-stat-val ytpp-num">
             {analytics?.unfinishedVideosCount ?? unfinished.length}
           </span>
         </div>
         <div class="ytpp-mini-stat">
-          <span class="ytpp-mini-stat-label">SB Saved</span>
-          <span class="ytpp-mini-stat-val ytpp-mini-stat-val-emerald ytpp-num">
+          <span class="ytpp-mini-stat-label">Saved</span>
+          <span class="ytpp-mini-stat-val ytpp-mini-stat-val-accent ytpp-num">
             {sbStats.segmentsSkipped} · {formatDurationHuman(sbStats.timeSavedSec)}
           </span>
         </div>

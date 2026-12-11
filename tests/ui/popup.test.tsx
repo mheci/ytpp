@@ -20,7 +20,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('PopupApp UI (v2.0.0 Obsidian Precision)', () => {
+describe('PopupApp UI (v2.1.0 Nothing YT)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
   let tabMessages: YTPPMessage[];
@@ -110,7 +110,7 @@ describe('PopupApp UI (v2.0.0 Obsidian Precision)', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '2.0.0' }),
+        getManifest: () => ({ version: '2.1.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           runtimeMessages.push(msg);
           switch (msg.type) {
@@ -225,11 +225,11 @@ describe('PopupApp UI (v2.0.0 Obsidian Precision)', () => {
     render(<PopupApp />, container);
     await flushUi();
 
-    expect(container.textContent).toContain('YTPP');
-    expect(container.textContent).toContain('v2.0');
-    expect(container.querySelector('svg[aria-label="YTPP Prism Emblem"]')).toBeTruthy();
+    expect(container.textContent).toContain('YTPP (2.1)');
+    expect(container.querySelector('svg[aria-label="YTPP Nothing (YT) Emblem"]')).toBeTruthy();
     expect(container.textContent).toContain('Watch');
     expect(container.textContent).toContain('All features are OFF by default');
+    expect(container.querySelector('.ytpp-dot-matrix')).toBeTruthy();
     expect(container.textContent).toContain('Precision Firefox WebExtension Engineering');
 
     // Deduplicated HDR telemetry: summary has '2160p60 • VP9 • Opus' (not '2160p60 HDR') + single HDR chip

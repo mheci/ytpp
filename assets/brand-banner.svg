@@ -1,90 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="YTPP — Prism for YouTube: Precision Control for YouTube on Firefox">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="YTPP — Nothing (YT): Precision Control for YouTube on Firefox">
   <defs>
-    <linearGradient id="bg-canvas" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b0d14"/>
-      <stop offset="55%" stop-color="#111524"/>
-      <stop offset="100%" stop-color="#0d0b18"/>
-    </linearGradient>
-    <radialGradient id="glow-crimson" cx="18%" cy="46%" r="42%">
-      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#ff2d46" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glow-violet" cx="82%" cy="32%" r="44%">
-      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="prism-grad" x1="10%" y1="5%" x2="90%" y2="95%">
-      <stop offset="0%" stop-color="#ff2d46"/>
-      <stop offset="52%" stop-color="#e93588"/>
-      <stop offset="100%" stop-color="#a855f7"/>
-    </linearGradient>
-    <linearGradient id="prism-top" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff6b84"/>
-      <stop offset="100%" stop-color="#ff2d46"/>
-    </linearGradient>
-    <linearGradient id="prism-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#c026d3"/>
-      <stop offset="100%" stop-color="#7c3aed"/>
-    </linearGradient>
-    <linearGradient id="badge-border" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.55"/>
-    </linearGradient>
-    <pattern id="studio-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+    <pattern id="nothing-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.11"/>
+    </pattern>
+    <pattern id="nothing-dots-dense" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#ffffff" fill-opacity="0.22"/>
     </pattern>
   </defs>
 
-  <!-- Base Studio Canvas -->
-  <rect width="1280" height="360" rx="20" fill="url(#bg-canvas)"/>
-  <rect width="1280" height="360" rx="20" fill="url(#studio-grid)"/>
-  <rect width="1280" height="360" rx="20" fill="url(#glow-crimson)"/>
-  <rect width="1280" height="360" rx="20" fill="url(#glow-violet)"/>
-  <rect x="1" y="1" width="1278" height="358" rx="19" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+  <!-- Pure #000000 OLED Black Canvas (Zero Gradients) -->
+  <rect width="1280" height="360" rx="24" fill="#000000"/>
+  <rect width="1280" height="360" rx="24" fill="url(#nothing-dots)"/>
+  <rect x="1.5" y="1.5" width="1277" height="357" rx="22.5" fill="none" stroke="#262626" stroke-width="2"/>
 
-  <!-- Subtle Spectral Accent Beam -->
-  <line x1="88" y1="316" x2="1192" y2="316" stroke="url(#badge-border)" stroke-width="1.5" opacity="0.5"/>
+  <!-- Subtle Dot-Matrix Accent Block (top-right) -->
+  <rect x="1032" y="36" width="208" height="44" rx="12" fill="url(#nothing-dots-dense)"/>
+  <circle cx="1220" cy="58" r="6" fill="#d71921"/>
 
-  <!-- Prism Emblem (left hero) -->
-  <g transform="translate(88, 92)">
-    <rect x="0" y="0" width="168" height="168" rx="40" fill="#0d1019" stroke="url(#badge-border)" stroke-width="2.5"/>
-    <g transform="translate(20, 20)">
-      <polygon points="64,12 110,38 110,90 64,116 18,90 18,38" fill="url(#prism-grad)"/>
-      <polygon points="64,12 110,38 64,64 18,38" fill="url(#prism-top)" opacity="0.48"/>
-      <polygon points="110,38 110,90 64,116 64,64" fill="url(#prism-bottom)" opacity="0.52"/>
-      <polygon points="48,40 48,88 90,64" fill="#ffffff"/>
+  <!-- Hairline Divider -->
+  <line x1="80" y1="312" x2="1200" y2="312" stroke="#262626" stroke-width="1"/>
+
+  <!-- Nothing (YT) Dot-Matrix Emblem (Left Hero) -->
+  <g transform="translate(80, 78)">
+    <rect x="0" y="0" width="184" height="184" rx="42" fill="#000000" stroke="#2b2b2b" stroke-width="3"/>
+    <g transform="translate(28, 28)">
+      <!-- Dot-matrix play triangle -->
+      <circle cx="38" cy="36" r="4.8" fill="#ffffff"/>
+      <circle cx="38" cy="50" r="4.8" fill="#ffffff"/>
+      <circle cx="38" cy="64" r="4.8" fill="#ffffff"/>
+      <circle cx="38" cy="78" r="4.8" fill="#ffffff"/>
+      <circle cx="38" cy="92" r="4.8" fill="#ffffff"/>
+
+      <circle cx="52" cy="43" r="4.8" fill="#ffffff"/>
+      <circle cx="52" cy="57" r="4.8" fill="#ffffff"/>
+      <circle cx="52" cy="71" r="4.8" fill="#ffffff"/>
+      <circle cx="52" cy="85" r="4.8" fill="#ffffff"/>
+
+      <circle cx="66" cy="50" r="4.8" fill="#ffffff"/>
+      <circle cx="66" cy="64" r="4.8" fill="#ffffff"/>
+      <circle cx="66" cy="78" r="4.8" fill="#ffffff"/>
+
+      <circle cx="80" cy="57" r="4.8" fill="#ffffff"/>
+      <circle cx="80" cy="71" r="4.8" fill="#ffffff"/>
+
+      <circle cx="94" cy="64" r="4.8" fill="#ffffff"/>
+
+      <!-- Single Iconic Nothing Red Dot -->
+      <circle cx="96" cy="30" r="9.5" fill="#d71921"/>
     </g>
   </g>
 
-  <!-- Wordmark & Tagline -->
-  <g transform="translate(296, 108)">
-    <text x="0" y="54" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="64" font-weight="800" letter-spacing="-1.5">YTPP</text>
-    <!-- PRISM pill -->
-    <rect x="190" y="12" width="102" height="34" rx="17" fill="rgba(168,85,247,0.16)" stroke="url(#badge-border)" stroke-width="1.5"/>
-    <text x="241" y="34" text-anchor="middle" fill="#e9d5ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="14" font-weight="700" letter-spacing="2.2">PRISM</text>
+  <!-- Monochrome Geometric Mono Wordmark & Tagline -->
+  <g transform="translate(304, 102)">
+    <text x="0" y="52" fill="#ffffff" font-family="ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="60" font-weight="800" letter-spacing="2">YTPP (2.1)</text>
+    <circle cx="404" cy="34" r="8" fill="#d71921"/>
 
-    <!-- Version badge -->
-    <rect x="304" y="12" width="76" height="34" rx="17" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <text x="342" y="34" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600">v2.0.1</text>
+    <!-- NOTHING (YT) Capsule Tag -->
+    <rect x="430" y="14" width="154" height="36" rx="18" fill="#111111" stroke="#3d3d3d" stroke-width="1.5"/>
+    <text x="507" y="37" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" letter-spacing="2">NOTHING (YT)</text>
 
-    <text x="0" y="96" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="24" font-weight="500" letter-spacing="-0.2">Precision Control for YouTube on Firefox</text>
+    <text x="2" y="96" fill="#b0b0b0" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="18" font-weight="500" letter-spacing="1.2">ZERO-FOOTPRINT YOUTUBE CONTROL FOR FIREFOX MV3</text>
 
-    <!-- Feature Pills Row -->
-    <g transform="translate(0, 126)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="13" font-weight="600">
-      <rect x="0" y="0" width="184" height="32" rx="16" fill="rgba(99,102,241,0.16)" stroke="rgba(99,102,241,0.42)" stroke-width="1"/>
-      <text x="92" y="21" text-anchor="middle" fill="#c7d2fe">History &amp; Smart Resume</text>
+    <!-- Stark Monochrome Capsule Feature Pills -->
+    <g transform="translate(0, 130)" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="1.1">
+      <rect x="0" y="0" width="164" height="34" rx="17" fill="#ffffff"/>
+      <text x="82" y="21" text-anchor="middle" fill="#000000">ALL OFF DEFAULT</text>
 
-      <rect x="196" y="0" width="150" height="32" rx="16" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.4)" stroke-width="1"/>
-      <text x="271" y="21" text-anchor="middle" fill="#a7f3d0">k-Anon SponsorBlock</text>
+      <rect x="176" y="0" width="166" height="34" rx="17" fill="#111111" stroke="#2b2b2b" stroke-width="1.5"/>
+      <text x="259" y="21" text-anchor="middle" fill="#ffffff">HISTORY + RESUME</text>
 
-      <rect x="358" y="0" width="170" height="32" rx="16" fill="rgba(255,45,70,0.15)" stroke="rgba(255,45,70,0.42)" stroke-width="1"/>
-      <text x="443" y="21" text-anchor="middle" fill="#fecdd3">168-Rule Element Hider</text>
+      <rect x="354" y="0" width="144" height="34" rx="17" fill="#111111" stroke="#2b2b2b" stroke-width="1.5"/>
+      <text x="426" y="21" text-anchor="middle" fill="#ffffff">SPONSORBLOCK</text>
 
-      <rect x="540" y="0" width="176" height="32" rx="16" fill="rgba(168,85,247,0.16)" stroke="rgba(168,85,247,0.44)" stroke-width="1"/>
-      <text x="628" y="21" text-anchor="middle" fill="#e9d5ff">Quality &amp; Codec Lock</text>
+      <rect x="510" y="0" width="168" height="34" rx="17" fill="#111111" stroke="#2b2b2b" stroke-width="1.5"/>
+      <text x="594" y="21" text-anchor="middle" fill="#ffffff">QUALITY + CODEC</text>
 
-      <rect x="728" y="0" width="156" height="32" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-      <text x="806" y="21" text-anchor="middle" fill="#cbd5e1">Firefox MV3 · Zero XSS</text>
+      <rect x="690" y="0" width="174" height="34" rx="17" fill="#111111" stroke="#2b2b2b" stroke-width="1.5"/>
+      <text x="777" y="21" text-anchor="middle" fill="#ffffff">PLAYBACK GUARDS</text>
     </g>
   </g>
+
+  <!-- Bottom Micro Telemetry Line -->
+  <text x="80" y="338" fill="#787878" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="2">FIREFOX 128+ · MV3 · 176 ELEMENT RULES · RYD · FEED FILTERS · ZERO TELEMETRY</text>
+  <text x="1200" y="338" text-anchor="end" fill="#787878" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="2">GITHUB.COM/MHECI/YTPP</text>
 </svg>

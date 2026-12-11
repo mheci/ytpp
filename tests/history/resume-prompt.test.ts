@@ -162,7 +162,10 @@ describe('Smart Resume Prompt', () => {
       expect(styleText).toContain('pointer-events: none !important');
       expect(styleText).toContain('pointer-events: auto');
       expect(styleText).toContain('max-width: min(360px, calc(100% - 32px))');
-      expect(styleText).toContain('#ff2d46');
+      expect(styleText).toContain('#d71921');
+      expect(styleText).toContain('border-radius: 20px');
+      expect(styleText).toContain('border-radius: 999px');
+      expect(shadow?.textContent).toContain('SMART RESUME');
       expect(shadow?.textContent).toContain('14:32 / 42:10');
       expect(shadow?.textContent).toContain('2 days ago');
       expect(shadow?.textContent).toContain('Watched 12m 30s');
@@ -398,6 +401,30 @@ describe('Smart Resume Prompt', () => {
       expect(ctrl.show()).toBe(false);
       expect(ctrl.isMounted()).toBe(false);
       expect(player.querySelector('#ytpp-resume-prompt-host')).toBeNull();
+    });
+
+    it('renders Nothing (YT) light mode palette when document theme is light', () => {
+      document.documentElement.setAttribute('data-ytpp-theme', 'light');
+      try {
+        const { player, video } = makeVideoElement(document);
+        const ctrl = new ResumePromptController({
+          record: makeRecord(),
+          video,
+          container: player,
+          config: { autoDismissSec: 0 },
+          url: 'https://www.youtube.com/watch?v=res12345678',
+        });
+
+        expect(ctrl.show()).toBe(true);
+        const styleText = ctrl.getShadowRoot()?.querySelector('style')?.textContent ?? '';
+        expect(styleText).toContain('background: #ffffff;');
+        expect(styleText).toContain('border: 1px solid #d4d4cf;');
+        expect(styleText).toContain('background: #000000;');
+        expect(styleText).toContain('background: #d71921;');
+        ctrl.destroy();
+      } finally {
+        document.documentElement.removeAttribute('data-ytpp-theme');
+      }
     });
   });
 });

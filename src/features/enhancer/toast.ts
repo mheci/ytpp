@@ -36,17 +36,16 @@ const TOAST_CSS = `
   align-items: center;
   gap: 8px;
   max-width: 340px;
-  padding: 9px 13px;
-  border-radius: 10px;
-  background: rgba(17, 19, 25, 0.94);
-  color: #f8fafc;
-  font-size: 12.5px;
-  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(12px);
+  border: 1px solid #262626;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   pointer-events: none !important;
   opacity: 0;
   transform: translateY(6px) scale(0.98);
@@ -61,11 +60,11 @@ const TOAST_CSS = `
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: #ff2d46;
+  background: #d71921;
 }
 .ytpp-toast[data-tone="success"] .ytpp-toast-dot { background: #10b981; }
 .ytpp-toast[data-tone="warning"] .ytpp-toast-dot { background: #f59e0b; }
-.ytpp-toast[data-tone="error"] .ytpp-toast-dot { background: #ef4444; }
+.ytpp-toast[data-tone="error"] .ytpp-toast-dot { background: #d71921; }
 `;
 
 function resolveToastParent(): { parent: HTMLElement; inPlayer: boolean } | null {

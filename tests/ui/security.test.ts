@@ -21,14 +21,23 @@ function walkFiles(dir: string): string[] {
 describe('UI MV3 CSP & Security Audit', () => {
   const files = walkFiles(UI_DIR);
 
-  it('scans all src/ui files and finds Prism-branded popup.html and options.html', () => {
+  it('scans all src/ui files and finds Nothing (YT)-branded popup.html and options.html', () => {
     expect(files.length).toBeGreaterThan(10);
     const popupHtml = files.find((f) => f.endsWith('popup.html'));
     const optionsHtml = files.find((f) => f.endsWith('options.html'));
     expect(popupHtml).toBeTruthy();
     expect(optionsHtml).toBeTruthy();
-    expect(readFileSync(popupHtml!, 'utf8')).toContain('YTPP — Prism for YouTube');
-    expect(readFileSync(optionsHtml!, 'utf8')).toContain('YTPP — Prism Dashboard');
+    expect(readFileSync(popupHtml!, 'utf8')).toContain('YTPP — Nothing (YT)');
+    expect(readFileSync(optionsHtml!, 'utf8')).toContain('YTPP — Nothing (YT) Dashboard');
+  });
+
+  it('enforces Nothing (YT) zero-gradient OLED design tokens', () => {
+    const tokensCss = files.find((f) => f.endsWith('tokens.css'));
+    expect(tokensCss).toBeTruthy();
+    const content = readFileSync(tokensCss!, 'utf8');
+    expect(content).toContain('--ytpp-bg: #000000');
+    expect(content).toContain('--ytpp-accent: #d71921');
+    expect(content).not.toContain('linear-gradient');
   });
 
   it('never uses dangerouslySetInnerHTML, innerHTML, outerHTML, insertAdjacentHTML, eval, or new Function', () => {

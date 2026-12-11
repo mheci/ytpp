@@ -174,29 +174,38 @@ export function OptionsApp(): JSX.Element {
     <div class="ytpp-shell">
       <aside class="ytpp-sidebar" aria-label="Dashboard navigation">
         <div class="ytpp-sidebar-brand">
-          <BrandMark size={30} idPrefix="sidebar-prism" className="ytpp-sidebar-logo" />
+          <BrandMark size={32} className="ytpp-sidebar-logo" />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <h1 class="ytpp-sidebar-name">YTPP</h1>
-              <span class="ytpp-prism-pill">PRISM</span>
+              <span class="ytpp-nothing-pill">
+                <span class="ytpp-red-dot" aria-hidden="true" />
+                <span>(YT)</span>
+              </span>
             </div>
-            <div class="ytpp-sidebar-sub ytpp-mono">v{getExtensionVersion()}</div>
+            <div class="ytpp-sidebar-sub">NOTHING · v{getExtensionVersion()}</div>
           </div>
         </div>
 
         <nav class="ytpp-nav">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              class="ytpp-nav-item"
-              aria-current={activeTab === item.id ? 'page' : undefined}
-              onClick={() => navigate(item.id)}
-            >
-              {item.icon()}
-              <span>{item.label}</span>
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isCurrent = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                class="ytpp-nav-item"
+                aria-current={isCurrent ? 'page' : undefined}
+                onClick={() => navigate(item.id)}
+              >
+                <span class="ytpp-nav-item-main">
+                  {item.icon()}
+                  <span>{item.label}</span>
+                </span>
+                {isCurrent ? <span class="ytpp-red-dot" aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
         </nav>
       </aside>
 

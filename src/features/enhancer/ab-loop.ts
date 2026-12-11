@@ -183,73 +183,79 @@ const LOOP_PILL_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  background: rgba(17, 19, 25, 0.94);
-  color: #f8fafc;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
-  backdrop-filter: blur(12px);
+  border: 1px solid #262626;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
   pointer-events: auto;
 }
 .ytpp-loop-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  background: rgba(255, 45, 70, 0.2);
-  color: #ff6b7d;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  background: #d71921;
+  color: #ffffff;
 }
 .ytpp-loop-badge.paused {
-  background: rgba(148, 163, 184, 0.2);
-  color: #cbd5e1;
+  background: #1a1a1a;
+  color: #8c8c8c;
+  border: 1px solid #262626;
 }
 .ytpp-loop-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 .ytpp-loop-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
   color: #ffffff;
-  min-width: 36px;
+  min-width: 38px;
   text-align: center;
 }
 .ytpp-loop-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.07);
-  color: #e2e8f0;
-  border-radius: 6px;
-  padding: 3px 6px;
-  font-size: 11px;
+  border: 1px solid #262626;
+  background: #111111;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
   line-height: 1.2;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .ytpp-loop-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
 }
 .ytpp-loop-btn.clear {
-  background: rgba(255, 45, 70, 0.18);
-  border-color: rgba(255, 45, 70, 0.28);
-  color: #ff8a98;
+  background: #1a1a1a;
+  border-color: #3d3d3d;
+  color: #ffffff;
 }
 .ytpp-loop-btn.clear:hover {
-  background: #ff2d46;
+  background: #d71921;
+  border-color: #d71921;
   color: #ffffff;
 }
 .ytpp-loop-sep {
-  color: rgba(255, 255, 255, 0.35);
+  color: #8c8c8c;
 }
 `;
 
@@ -463,8 +469,8 @@ export class ABLoopController {
       range.style.width = `${geom.widthPct}%`;
       range.style.pointerEvents = 'none';
       range.style.background = this.state.active
-        ? 'rgba(255, 45, 70, 0.42)'
-        : 'rgba(148, 163, 184, 0.35)';
+        ? 'rgba(215, 25, 33, 0.44)'
+        : 'rgba(140, 140, 140, 0.36)';
       overlay.appendChild(range);
     }
 
@@ -475,7 +481,7 @@ export class ABLoopController {
     markerA.style.bottom = '-3px';
     markerA.style.left = `${geom.startPct}%`;
     markerA.style.width = '3px';
-    markerA.style.background = '#ff2d46';
+    markerA.style.background = '#d71921';
     markerA.style.borderRadius = '2px';
     markerA.style.pointerEvents = 'none';
     markerA.style.transform = 'translateX(-1.5px)';
@@ -489,7 +495,7 @@ export class ABLoopController {
       markerB.style.bottom = '-3px';
       markerB.style.left = `${geom.endPct}%`;
       markerB.style.width = '3px';
-      markerB.style.background = '#ff2d46';
+      markerB.style.background = '#d71921';
       markerB.style.borderRadius = '2px';
       markerB.style.pointerEvents = 'none';
       markerB.style.transform = 'translateX(-1.5px)';

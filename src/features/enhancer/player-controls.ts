@@ -61,7 +61,7 @@ const PLAYER_CONTROLS_CSS = `
   opacity: 1;
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn[data-active="true"] {
-  color: #ff2d46;
+  color: #d71921;
   opacity: 1;
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn svg {

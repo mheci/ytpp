@@ -405,23 +405,18 @@ export function IconFilter(p: IconProps): JSX.Element {
 }
 
 /**
- * Bespoke YTPP — Prism for YouTube SVG emblem:
- * Obsidian rounded squircle + faceted crimson-to-violet prism + luminous play cutout.
+ * Bespoke YTPP — Nothing (YT) SVG emblem:
+ * Pure #000000 squircle, subtle #2b2b2b border, crisp #ffffff dot-matrix play triangle,
+ * and a single iconic #d71921 Nothing Red dot in the top-right corner. Zero gradients.
  */
 export function BrandMark({
   size = 28,
-  idPrefix = 'ytpp-prism',
   className,
 }: {
   size?: number;
   idPrefix?: string;
   className?: string;
 }): JSX.Element {
-  const bgId = `${idPrefix}-bg`;
-  const facetAId = `${idPrefix}-fa`;
-  const facetBId = `${idPrefix}-fb`;
-  const sheenId = `${idPrefix}-sh`;
-
   return (
     <svg
       width={size}
@@ -429,34 +424,23 @@ export function BrandMark({
       viewBox="0 0 64 64"
       fill="none"
       role="img"
-      aria-label="YTPP Prism Emblem"
+      aria-label="YTPP Nothing (YT) Emblem"
       class={className}
     >
-      <defs>
-        <linearGradient id={bgId} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#191d2b" />
-          <stop offset="100%" stop-color="#0b0d14" />
-        </linearGradient>
-        <linearGradient id={facetAId} x1="12" y1="10" x2="54" y2="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#ff2d46" />
-          <stop offset="55%" stop-color="#d946ef" />
-          <stop offset="100%" stop-color="#a855f7" />
-        </linearGradient>
-        <linearGradient id={facetBId} x1="16" y1="54" x2="52" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#be123c" />
-          <stop offset="100%" stop-color="#7c3aed" />
-        </linearGradient>
-        <linearGradient id={sheenId} x1="14" y1="12" x2="40" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-
-      <rect x="2" y="2" width="60" height="60" rx="15" fill={`url(#${bgId})`} stroke="rgba(168, 85, 247, 0.42)" stroke-width="1.5" />
-      <polygon points="15,14 52,32 15,50 22,32" fill={`url(#${facetAId})`} />
-      <polygon points="22,32 52,32 15,50" fill={`url(#${facetBId})`} opacity="0.88" />
-      <polygon points="15,14 52,32 22,32" fill={`url(#${sheenId})`} />
-      <polygon points="25,24 41,32 25,40" fill="#ffffff" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="#000000" stroke="#2b2b2b" stroke-width="2" />
+      {/* Iconic Nothing Red dot (top-right) */}
+      <circle cx="48" cy="16" r="4.5" fill="#d71921" />
+      {/* Geometric white dot-matrix play triangle */}
+      <circle cx="21" cy="18" r="3" fill="#ffffff" />
+      <circle cx="21" cy="27.3" r="3" fill="#ffffff" />
+      <circle cx="21" cy="36.7" r="3" fill="#ffffff" />
+      <circle cx="21" cy="46" r="3" fill="#ffffff" />
+      <circle cx="30" cy="22.7" r="3" fill="#ffffff" />
+      <circle cx="30" cy="32" r="3" fill="#ffffff" />
+      <circle cx="30" cy="41.3" r="3" fill="#ffffff" />
+      <circle cx="39" cy="27.3" r="3" fill="#ffffff" />
+      <circle cx="39" cy="36.7" r="3" fill="#ffffff" />
+      <circle cx="47.5" cy="32" r="3" fill="#ffffff" />
     </svg>
   );
 }

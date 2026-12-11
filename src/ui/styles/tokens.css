@@ -1,53 +1,56 @@
 /* ==========================================================================
-   YTPP v2.0 — Obsidian Precision Design Tokens (Dark & Light, Zero CDN)
-   ONE consistent primary accent (#ff2d46); emerald for live status/metrics;
-   amber for warnings/snoozes.
+   YTPP v2.1 — Nothing (YT) Design Tokens (Pure OLED Black / Chalk Light)
+   Zero gradients. Stark monochrome geometry + iconic #d71921 Nothing Red.
    ========================================================================== */
 
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --ytpp-bg: #0b0c10;
-  --ytpp-bg-subtle: #101218;
-  --ytpp-surface: #13151c;
-  --ytpp-surface-2: #1b1e28;
-  --ytpp-surface-hover: #232735;
+  --ytpp-bg: #000000;
+  --ytpp-bg-subtle: #0a0a0a;
+  --ytpp-surface: #111111;
+  --ytpp-surface-elevated: #1a1a1a;
+  --ytpp-surface-2: #1a1a1a;
+  --ytpp-surface-hover: #242424;
 
-  --ytpp-border: rgba(255, 255, 255, 0.08);
-  --ytpp-border-strong: rgba(255, 255, 255, 0.16);
+  --ytpp-border: #262626;
+  --ytpp-border-strong: #3d3d3d;
 
-  --ytpp-text: #f3f4f6;
-  --ytpp-text-secondary: #9ca3af;
-  --ytpp-text-muted: #6b7280;
+  --ytpp-text: #ffffff;
+  --ytpp-text-secondary: #b0b0b0;
+  --ytpp-text-muted: #787878;
 
-  --ytpp-accent: #ff2d46;
-  --ytpp-accent-hover: #ff475d;
-  --ytpp-accent-soft: rgba(255, 45, 70, 0.12);
-  --ytpp-accent-border: rgba(255, 45, 70, 0.32);
+  /* Nothing Red signature accent */
+  --ytpp-accent: #d71921;
+  --ytpp-accent-hover: #ef232c;
+  --ytpp-accent-soft: rgba(215, 25, 33, 0.16);
+  --ytpp-accent-border: rgba(215, 25, 33, 0.48);
 
-  /* Prism decorative hairline gradient only */
-  --ytpp-prism-gradient: linear-gradient(135deg, #ff2d46 0%, #c026d3 55%, #8b5cf6 100%);
+  /* Stark monochrome inverted contrast for active pills, tabs, nav & toggles */
+  --ytpp-contrast-bg: #ffffff;
+  --ytpp-contrast-fg: #000000;
+  --ytpp-switch-off-knob: #666666;
 
-  /* Semantic-only accents: emerald = live status/saved metrics; amber = warnings/snooze */
+  /* Semantic accents */
   --ytpp-emerald: #10b981;
-  --ytpp-emerald-soft: rgba(16, 185, 129, 0.12);
-  --ytpp-emerald-border: rgba(16, 185, 129, 0.3);
+  --ytpp-emerald-soft: rgba(16, 185, 129, 0.14);
+  --ytpp-emerald-border: rgba(16, 185, 129, 0.34);
 
   --ytpp-amber: #f59e0b;
-  --ytpp-amber-soft: rgba(245, 158, 11, 0.12);
-  --ytpp-amber-border: rgba(245, 158, 11, 0.32);
+  --ytpp-amber-soft: rgba(245, 158, 11, 0.14);
+  --ytpp-amber-border: rgba(245, 158, 11, 0.36);
 
-  --ytpp-danger: #ef4444;
-  --ytpp-danger-soft: rgba(239, 68, 68, 0.13);
+  --ytpp-danger: #d71921;
+  --ytpp-danger-soft: rgba(215, 25, 33, 0.16);
 
-  --ytpp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ytpp-shadow-sm: none;
   --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-bg), 0 0 0 4px var(--ytpp-accent);
 
-  --ytpp-radius-xs: 6px;
-  --ytpp-radius-sm: 8px;
-  --ytpp-radius-md: 10px;
-  --ytpp-radius-lg: 12px;
+  --ytpp-radius-xs: 10px;
+  --ytpp-radius-sm: 12px;
+  --ytpp-radius-md: 20px;
+  --ytpp-radius-lg: 20px;
   --ytpp-radius-pill: 999px;
 
   --ytpp-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
@@ -59,38 +62,41 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  --ytpp-bg: #f5f6f8;
-  --ytpp-bg-subtle: #eef0f4;
+  --ytpp-bg: #f4f4f2;
+  --ytpp-bg-subtle: #ecece8;
   --ytpp-surface: #ffffff;
-  --ytpp-surface-2: #eef0f4;
-  --ytpp-surface-hover: #e3e6ed;
+  --ytpp-surface-elevated: #e9e9e6;
+  --ytpp-surface-2: #e9e9e6;
+  --ytpp-surface-hover: #dfdfd9;
 
-  --ytpp-border: rgba(15, 23, 42, 0.09);
-  --ytpp-border-strong: rgba(15, 23, 42, 0.18);
+  --ytpp-border: #d4d4cf;
+  --ytpp-border-strong: #b8b8b2;
 
-  --ytpp-text: #0f172a;
-  --ytpp-text-secondary: #475569;
-  --ytpp-text-muted: #64748b;
+  --ytpp-text: #000000;
+  --ytpp-text-secondary: #3a3a3a;
+  --ytpp-text-muted: #6e6e6e;
 
-  --ytpp-accent: #e11d38;
-  --ytpp-accent-hover: #be123c;
-  --ytpp-accent-soft: rgba(225, 29, 56, 0.1);
-  --ytpp-accent-border: rgba(225, 29, 56, 0.28);
+  --ytpp-accent: #d71921;
+  --ytpp-accent-hover: #b81219;
+  --ytpp-accent-soft: rgba(215, 25, 33, 0.1);
+  --ytpp-accent-border: rgba(215, 25, 33, 0.38);
 
-  --ytpp-prism-gradient: linear-gradient(135deg, #e11d38 0%, #a21caf 55%, #7c3aed 100%);
+  --ytpp-contrast-bg: #000000;
+  --ytpp-contrast-fg: #ffffff;
+  --ytpp-switch-off-knob: #787878;
 
   --ytpp-emerald: #059669;
   --ytpp-emerald-soft: rgba(5, 150, 105, 0.1);
-  --ytpp-emerald-border: rgba(5, 150, 105, 0.28);
+  --ytpp-emerald-border: rgba(5, 150, 105, 0.3);
 
   --ytpp-amber: #d97706;
   --ytpp-amber-soft: rgba(217, 119, 6, 0.1);
-  --ytpp-amber-border: rgba(217, 119, 6, 0.28);
+  --ytpp-amber-border: rgba(217, 119, 6, 0.3);
 
-  --ytpp-danger: #dc2626;
-  --ytpp-danger-soft: rgba(220, 38, 38, 0.1);
+  --ytpp-danger: #d71921;
+  --ytpp-danger-soft: rgba(215, 25, 33, 0.1);
 
-  --ytpp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ytpp-shadow-sm: none;
   --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-surface), 0 0 0 4px var(--ytpp-accent);
 }
 
@@ -98,38 +104,41 @@
   [data-theme='system'] {
     color-scheme: light;
 
-    --ytpp-bg: #f5f6f8;
-    --ytpp-bg-subtle: #eef0f4;
+    --ytpp-bg: #f4f4f2;
+    --ytpp-bg-subtle: #ecece8;
     --ytpp-surface: #ffffff;
-    --ytpp-surface-2: #eef0f4;
-    --ytpp-surface-hover: #e3e6ed;
+    --ytpp-surface-elevated: #e9e9e6;
+    --ytpp-surface-2: #e9e9e6;
+    --ytpp-surface-hover: #dfdfd9;
 
-    --ytpp-border: rgba(15, 23, 42, 0.09);
-    --ytpp-border-strong: rgba(15, 23, 42, 0.18);
+    --ytpp-border: #d4d4cf;
+    --ytpp-border-strong: #b8b8b2;
 
-    --ytpp-text: #0f172a;
-    --ytpp-text-secondary: #475569;
-    --ytpp-text-muted: #64748b;
+    --ytpp-text: #000000;
+    --ytpp-text-secondary: #3a3a3a;
+    --ytpp-text-muted: #6e6e6e;
 
-    --ytpp-accent: #e11d38;
-    --ytpp-accent-hover: #be123c;
-    --ytpp-accent-soft: rgba(225, 29, 56, 0.1);
-    --ytpp-accent-border: rgba(225, 29, 56, 0.28);
+    --ytpp-accent: #d71921;
+    --ytpp-accent-hover: #b81219;
+    --ytpp-accent-soft: rgba(215, 25, 33, 0.1);
+    --ytpp-accent-border: rgba(215, 25, 33, 0.38);
 
-    --ytpp-prism-gradient: linear-gradient(135deg, #e11d38 0%, #a21caf 55%, #7c3aed 100%);
+    --ytpp-contrast-bg: #000000;
+    --ytpp-contrast-fg: #ffffff;
+    --ytpp-switch-off-knob: #787878;
 
     --ytpp-emerald: #059669;
     --ytpp-emerald-soft: rgba(5, 150, 105, 0.1);
-    --ytpp-emerald-border: rgba(5, 150, 105, 0.28);
+    --ytpp-emerald-border: rgba(5, 150, 105, 0.3);
 
     --ytpp-amber: #d97706;
     --ytpp-amber-soft: rgba(217, 119, 6, 0.1);
-    --ytpp-amber-border: rgba(217, 119, 6, 0.28);
+    --ytpp-amber-border: rgba(217, 119, 6, 0.3);
 
-    --ytpp-danger: #dc2626;
-    --ytpp-danger-soft: rgba(220, 38, 38, 0.1);
+    --ytpp-danger: #d71921;
+    --ytpp-danger-soft: rgba(215, 25, 33, 0.1);
 
-    --ytpp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --ytpp-shadow-sm: none;
     --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-surface), 0 0 0 4px var(--ytpp-accent);
   }
 }
@@ -176,6 +185,21 @@ textarea {
 
 .ytpp-num {
   font-variant-numeric: tabular-nums;
+}
+
+.ytpp-dot-matrix {
+  background-image: radial-gradient(currentColor 1px, transparent 1px);
+  background-size: 4px 4px;
+  opacity: 0.22;
+}
+
+.ytpp-red-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ytpp-accent);
+  flex-shrink: 0;
 }
 
 .ytpp-sr-only {

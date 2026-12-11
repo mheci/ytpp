@@ -80,7 +80,8 @@ export function WatchTimeBarChart({ daily, days }: WatchTimeBarChartProps): JSX.
                 y={y + 3}
                 text-anchor="end"
                 fill="var(--ytpp-text-muted)"
-                font-size="10"
+                font-family="var(--ytpp-font-mono)"
+                font-size="9.5"
               >
                 {ratio === 0 ? '0m' : formatDurationHuman(secVal)}
               </text>
@@ -108,13 +109,20 @@ export function WatchTimeBarChart({ daily, days }: WatchTimeBarChartProps): JSX.
                 y={y}
                 width={barW}
                 height={barH}
-                rx={Math.min(4, barW / 2)}
+                rx={Math.min(999, barW / 2)}
                 fill={
                   entry.activeWatchTimeSec === 0
-                    ? 'var(--ytpp-surface-hover)'
+                    ? 'var(--ytpp-surface-elevated)'
                     : isSelected
                       ? 'var(--ytpp-accent)'
-                      : 'var(--ytpp-accent-border)'
+                      : 'var(--ytpp-text)'
+                }
+                opacity={
+                  entry.activeWatchTimeSec === 0
+                    ? 0.55
+                    : isSelected
+                      ? 1
+                      : 0.24
                 }
                 tabIndex={0}
                 role="button"
@@ -129,7 +137,8 @@ export function WatchTimeBarChart({ daily, days }: WatchTimeBarChartProps): JSX.
                   y={height - 8}
                   text-anchor="middle"
                   fill={isSelected ? 'var(--ytpp-text)' : 'var(--ytpp-text-muted)'}
-                  font-size="10"
+                  font-family="var(--ytpp-font-mono)"
+                  font-size="9.5"
                 >
                   {shortDate}
                 </text>
@@ -150,7 +159,7 @@ export function WatchTimeBarChart({ daily, days }: WatchTimeBarChartProps): JSX.
           </span>
           <span>
             SB Saved:{' '}
-            <strong class="ytpp-num" style={{ color: 'var(--ytpp-emerald)' }}>
+            <strong class="ytpp-num" style={{ color: 'var(--ytpp-accent)' }}>
               {formatDurationHuman(selected.timeSavedSec)}
             </strong>
           </span>

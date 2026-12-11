@@ -1,6 +1,6 @@
 # Build Instructions for Mozilla AMO Reviewers
 
-This document describes how to reproducibly build **YTPP — Prism for YouTube** from the submitted source archive (`ytpp-source-v<version>.zip`).
+This document describes how to reproducibly build **YTPP — Nothing (YT)** from the submitted source archive (`ytpp-source-v<version>.zip`).
 
 ## Build Environment
 
@@ -12,7 +12,7 @@ This document describes how to reproducibly build **YTPP — Prism for YouTube**
 
 1. Extract the source archive into a clean directory and enter it:
    ```bash
-   unzip ytpp-source-v2.0.1.zip -d ytpp-src
+   unzip ytpp-source-v2.1.0.zip -d ytpp-src
    cd ytpp-src
    ```
 

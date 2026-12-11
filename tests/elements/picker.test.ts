@@ -118,8 +118,15 @@ describe('ElementPicker Interactive Shadow DOM HUD', () => {
     expect(host!.shadowRoot!.querySelector('.ytpp-picker-hud')).not.toBeNull();
     const shadowStyle = host!.shadowRoot!.querySelector('style')?.textContent ?? '';
     expect(shadowStyle).toContain('pointer-events: none !important;');
-    expect(shadowStyle).toContain('#ff2d46');
-    expect(shadowStyle).toContain('rgba(17, 19, 25');
+    expect(shadowStyle).toContain('#d71921');
+    expect(shadowStyle).toContain('rgba(215, 25, 33, 0.12)');
+    expect(shadowStyle).toContain('background: #000000;');
+    expect(shadowStyle).toContain('border: 1px solid #262626;');
+    expect(shadowStyle).toContain('background: #1a1a1a;');
+    const buttons = Array.from(host!.shadowRoot!.querySelectorAll('button')).map(
+      (b) => b.textContent,
+    );
+    expect(buttons).toEqual(['Undo', 'Exit']);
 
     // Escape exits cleanly and leaves zero DOM nodes behind
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

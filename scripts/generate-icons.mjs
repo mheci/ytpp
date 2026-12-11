@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Generates crisp anti-aliased SVG and PNG icons for YTPP — Prism for YouTube in public/icons/.
- * Emblem: Obsidian rounded squircle with a faceted crimson-coral (#ff2d46) to prism-violet (#a855f7)
- * geometric prism and a crisp luminous white play-arrow cutout.
- * Zero native dependencies — encodes standards-compliant RGBA PNGs via Node's zlib.
+ * Generates crisp anti-aliased SVG and PNG icons for YTPP — Nothing (YT) in public/icons/.
+ * Emblem: Pure #000000 OLED rounded squircle with a crisp #2b2b2b border,
+ * a geometric pure #ffffff dot-matrix play triangle, and a single iconic #d71921 Nothing Red dot.
+ * Zero gradients, zero native dependencies — encodes standards-compliant RGBA PNGs via Node's zlib.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,43 +15,45 @@ const ROOT_DIR = resolve(__dirname, '..');
 const ICONS_DIR = resolve(ROOT_DIR, 'public/icons');
 const SIZES = [16, 32, 48, 96, 128, 256];
 
+// Dot-matrix play triangle coordinates in 128x128 design space (clean 5-column stepped lattice)
+const PLAY_DOTS = [
+  // Col 1 (x=38, 5 dots)
+  [38, 36],
+  [38, 50],
+  [38, 64],
+  [38, 78],
+  [38, 92],
+  // Col 2 (x=52, 4 dots)
+  [52, 43],
+  [52, 57],
+  [52, 71],
+  [52, 85],
+  // Col 3 (x=66, 3 dots)
+  [66, 50],
+  [66, 64],
+  [66, 78],
+  // Col 4 (x=80, 2 dots)
+  [80, 57],
+  [80, 71],
+  // Col 5 (x=94, 1 tip dot)
+  [94, 64],
+];
+
+const DOT_RADIUS = 4.6;
+const RED_DOT = { x: 96, y: 32, r: 9.5 };
+
+const SVG_DOTS = PLAY_DOTS.map(
+  ([cx, cy]) => `  <circle cx="${cx}" cy="${cy}" r="${DOT_RADIUS}" fill="#ffffff"/>`,
+).join('\n');
+
 const SVG_SOURCE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs>
-    <linearGradient id="ytpp-obsidian" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#191e2e"/>
-      <stop offset="50%" stop-color="#10131e"/>
-      <stop offset="100%" stop-color="#090b12"/>
-    </linearGradient>
-    <linearGradient id="ytpp-prism-main" x1="10%" y1="5%" x2="90%" y2="95%">
-      <stop offset="0%" stop-color="#ff2d46"/>
-      <stop offset="52%" stop-color="#e93588"/>
-      <stop offset="100%" stop-color="#a855f7"/>
-    </linearGradient>
-    <linearGradient id="ytpp-prism-top" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff5e78"/>
-      <stop offset="100%" stop-color="#ff2d46"/>
-    </linearGradient>
-    <linearGradient id="ytpp-prism-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#c026d3"/>
-      <stop offset="100%" stop-color="#7c3aed"/>
-    </linearGradient>
-    <linearGradient id="ytpp-rim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.55"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.60"/>
-    </linearGradient>
-  </defs>
-  <!-- Obsidian squircle -->
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#ytpp-obsidian)"/>
-  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="url(#ytpp-rim)" stroke-width="2.2"/>
-  <!-- Faceted hexagonal prism -->
-  <polygon points="64,17 105,40.5 105,87.5 64,111 23,87.5 23,40.5" fill="url(#ytpp-prism-main)"/>
-  <!-- Upper-left light facet -->
-  <polygon points="64,17 105,40.5 64,64 23,40.5" fill="url(#ytpp-prism-top)" opacity="0.52"/>
-  <!-- Lower-right violet facet -->
-  <polygon points="105,40.5 105,87.5 64,111 64,64" fill="url(#ytpp-prism-bottom)" opacity="0.55"/>
-  <!-- Crisp luminous play arrow cutout -->
-  <polygon points="49,42 49,86 88,64" fill="#ffffff"/>
+  <!-- Pure OLED black squircle with crisp #2b2b2b hairline border -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#000000"/>
+  <rect x="5.5" y="5.5" width="117" height="117" rx="26.5" fill="none" stroke="#2b2b2b" stroke-width="3"/>
+  <!-- Pure white dot-matrix play triangle -->
+${SVG_DOTS}
+  <!-- Iconic Nothing Red dot -->
+  <circle cx="${RED_DOT.x}" cy="${RED_DOT.y}" r="${RED_DOT.r}" fill="#d71921"/>
 </svg>
 `;
 
@@ -112,10 +114,6 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
 function sdRoundedBox(px, py, cx, cy, hw, hh, r) {
   const qx = Math.abs(px - cx) - hw + r;
   const qy = Math.abs(py - cy) - hh + r;
@@ -146,111 +144,47 @@ function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
   return u >= 0 && v >= 0 && u + v <= 1;
 }
 
-function pointInPolygon(px, py, verts) {
-  let inside = false;
-  for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
-    const xi = verts[i][0];
-    const yi = verts[i][1];
-    const xj = verts[j][0];
-    const yj = verts[j][1];
-    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-function blendOver(dst, src) {
-  const sa = src[3];
-  if (sa <= 0) return dst;
-  const da = dst[3];
-  const outA = sa + da * (1 - sa);
-  if (outA <= 0) return [0, 0, 0, 0];
-  return [
-    (src[0] * sa + dst[0] * da * (1 - sa)) / outA,
-    (src[1] * sa + dst[1] * da * (1 - sa)) / outA,
-    (src[2] * sa + dst[2] * da * (1 - sa)) / outA,
-    outA,
-  ];
-}
-
-const HEX_PRISM = [
-  [64, 17],
-  [105, 40.5],
-  [105, 87.5],
-  [64, 111],
-  [23, 87.5],
-  [23, 40.5],
-];
-
-const FACET_TOP = [
-  [64, 17],
-  [105, 40.5],
-  [64, 64],
-  [23, 40.5],
-];
-
-const FACET_BOTTOM_RIGHT = [
-  [105, 40.5],
-  [105, 87.5],
-  [64, 111],
-  [64, 64],
-];
-
-function sampleIcon(nx, ny) {
+function sampleIcon(nx, ny, size) {
   const x = nx * 128;
   const y = ny * 128;
-  let col = [0, 0, 0, 0];
 
-  // 1. Obsidian rounded squircle
-  const bgDist = sdRoundedBox(x, y, 64, 64, 58, 58, 28);
-  if (bgDist <= 0) {
-    const t = Math.min(1, Math.max(0, (nx + ny) * 0.5));
-    const r = lerp(25, 9, t);
-    const g = lerp(30, 11, t);
-    const b = lerp(46, 18, t);
-    col = [r, g, b, 1];
-
-    // Subtle prism rim stroke around outer squircle
-    const rimDist = Math.abs(sdRoundedBox(x, y, 64, 64, 56.5, 56.5, 26.5));
-    if (rimDist <= 1.25) {
-      const rr = lerp(255, 168, t);
-      const rg = lerp(45, 85, t);
-      const rb = lerp(70, 247, t);
-      col = blendOver(col, [rr, rg, rb, 0.48]);
-    }
+  // 1. Pure #000000 OLED rounded squircle + crisp #2b2b2b border
+  const bgDist = sdRoundedBox(x, y, 64, 64, 60, 60, 28);
+  if (bgDist > 0) {
+    return [0, 0, 0, 0];
   }
 
-  // 2. Faceted crimson-coral -> prism-violet geometric hexagon
-  if (pointInPolygon(x, y, HEX_PRISM)) {
-    const pt = Math.min(1, Math.max(0, (x - 20 + (y - 16)) / 180));
-    let pr, pg, pb;
-    if (pt < 0.52) {
-      const u = pt / 0.52;
-      pr = lerp(255, 233, u);
-      pg = lerp(45, 53, u);
-      pb = lerp(70, 136, u);
-    } else {
-      const u = (pt - 0.52) / 0.48;
-      pr = lerp(233, 168, u);
-      pg = lerp(53, 85, u);
-      pb = lerp(136, 247, u);
-    }
-    col = blendOver(col, [pr, pg, pb, 1]);
-
-    // Upper specular coral facet
-    if (pointInPolygon(x, y, FACET_TOP)) {
-      col = blendOver(col, [255, 115, 135, 0.32]);
-    }
-
-    // Lower-right deep violet facet
-    if (pointInPolygon(x, y, FACET_BOTTOM_RIGHT)) {
-      col = blendOver(col, [109, 40, 217, 0.36]);
-    }
+  let col = [0, 0, 0, 1];
+  const borderHalfWidth = size <= 32 ? 2.4 : 1.75;
+  const rimDist = Math.abs(sdRoundedBox(x, y, 64, 64, 58.2, 58.2, 26.5));
+  if (rimDist <= borderHalfWidth) {
+    col = [43, 43, 43, 1]; // #2b2b2b
   }
 
-  // 3. Crisp luminous white play arrow cutout
-  if (pointInTriangle(x, y, 49, 42, 49, 86, 88, 64)) {
-    col = blendOver(col, [255, 255, 255, 1]);
+  // 2. Iconic #d71921 Nothing Red dot in top-right corner (slightly boosted at 16px for crispness)
+  const redRadius = size <= 16 ? 12.5 : size <= 32 ? 10.8 : RED_DOT.r;
+  const redX = size <= 16 ? 98 : RED_DOT.x;
+  const redY = size <= 16 ? 30 : RED_DOT.y;
+  if (Math.hypot(x - redX, y - redY) <= redRadius) {
+    return [215, 25, 33, 1]; // #d71921
+  }
+
+  // 3. Pure #ffffff play mark:
+  //    - At 16px: crisp high-contrast solid geometric play triangle so it stays razor-sharp
+  //    - At 32px+: unmistakable pure white dot-matrix play triangle lattice
+  if (size <= 16) {
+    if (pointInTriangle(x, y, 36, 36, 36, 94, 92, 65)) {
+      return [255, 255, 255, 1];
+    }
+  } else {
+    const r = size <= 32 ? 5.2 : DOT_RADIUS;
+    for (let i = 0; i < PLAY_DOTS.length; i++) {
+      const dx = x - PLAY_DOTS[i][0];
+      const dy = y - PLAY_DOTS[i][1];
+      if (dx * dx + dy * dy <= r * r) {
+        return [255, 255, 255, 1];
+      }
+    }
   }
 
   return col;
@@ -258,7 +192,7 @@ function sampleIcon(nx, ny) {
 
 function renderPngIcon(size) {
   const rgba = Buffer.alloc(size * size * 4);
-  const ss = size <= 32 ? 6 : 4; // extra supersampling at 16/32px for razor-sharp clarity
+  const ss = size <= 32 ? 6 : 4;
   const invSamples = 1 / (ss * ss);
 
   for (let py = 0; py < size; py++) {
@@ -272,7 +206,7 @@ function renderPngIcon(size) {
         for (let sx = 0; sx < ss; sx++) {
           const nx = (px + (sx + 0.5) / ss) / size;
           const ny = (py + (sy + 0.5) / ss) / size;
-          const [r, g, b, a] = sampleIcon(nx, ny);
+          const [r, g, b, a] = sampleIcon(nx, ny, size);
           rSum += r * a;
           gSum += g * a;
           bSum += b * a;
@@ -303,7 +237,7 @@ export function generateIcons() {
     writeFileSync(resolve(ICONS_DIR, `icon-${size}.png`), png);
   }
   console.log(
-    `[ytpp:icons] Generated YTPP Prism SVG + PNG icons (${SIZES.join(', ')}) in public/icons/`,
+    `[ytpp:icons] Generated YTPP — Nothing (YT) SVG + PNG icons (${SIZES.join(', ')}) in public/icons/`,
   );
 }
 

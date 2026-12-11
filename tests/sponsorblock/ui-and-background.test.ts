@@ -162,6 +162,14 @@ describe('SponsorBlockOverlay (Shadow DOM)', () => {
     overlay.showSkipNotice(makeSegment({ UUID: 'notice_123456', segment: [10, 52] }), 42);
 
     const shadow = overlay.getShadowRoot();
+    const styleText = shadow?.querySelector('style')?.textContent ?? '';
+    expect(styleText).toContain('#000000');
+    expect(styleText).toContain('#262626');
+    expect(styleText).toContain('#d71921');
+    expect(styleText).toContain('999px');
+    expect(styleText).toContain('pointer-events: none !important');
+    expect(styleText).not.toMatch(/gradient/i);
+
     const pill = shadow?.querySelector('[data-notice-type="skip"]') as HTMLElement | null;
     expect(pill).not.toBeNull();
     expect(pill?.textContent).toContain('Skipped Sponsor (0:42)');
@@ -267,6 +275,17 @@ describe('SponsorBlockSubmitUI (Shadow DOM Drawer)', () => {
     expect(ui.isOpen()).toBe(true);
 
     const shadow = ui.getShadowRoot()!;
+    const drawerStyles = shadow.querySelector('style')?.textContent ?? '';
+    expect(drawerStyles).toContain('#000000');
+    expect(drawerStyles).toContain('#111111');
+    expect(drawerStyles).toContain('#262626');
+    expect(drawerStyles).toContain('#d71921');
+    expect(drawerStyles).toContain('border-radius: 20px');
+    expect(drawerStyles).toContain('border-radius: 999px');
+    expect(drawerStyles).toContain('pointer-events: none !important');
+    expect(drawerStyles).not.toMatch(/gradient/i);
+    expect(shadow.querySelector('.ytpp-sb-heading-dot')).not.toBeNull();
+
     const startInput = shadow.querySelector('[data-field="start"]') as HTMLInputElement;
     const endInput = shadow.querySelector('[data-field="end"]') as HTMLInputElement;
     const setEndBtn = shadow.querySelector('[data-action="set-end"]') as HTMLButtonElement;

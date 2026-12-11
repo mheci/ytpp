@@ -70,25 +70,26 @@ const BOOKMARK_CSS = `
   right: 16px;
 }
 .ytpp-bm-card {
-  width: min(340px, calc(100vw - 32px));
-  border-radius: 10px;
-  padding: 14px;
-  background: var(--ytpp-bg, rgba(17, 19, 25, 0.96));
-  color: var(--ytpp-fg, #f8fafc);
-  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.1));
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(12px);
+  width: min(344px, calc(100vw - 32px));
+  border-radius: 20px;
+  padding: 16px;
+  background: var(--ytpp-bg, #000000);
+  color: var(--ytpp-fg, #ffffff);
+  border: 1px solid var(--ytpp-border, #262626);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.64);
   display: flex;
   flex-direction: column;
   gap: 10px;
   pointer-events: auto;
 }
 .ytpp-bm-card[data-theme="light"] {
-  --ytpp-bg: rgba(255, 255, 255, 0.97);
-  --ytpp-fg: #0f172a;
-  --ytpp-muted: #64748b;
-  --ytpp-border: rgba(15, 23, 42, 0.12);
-  --ytpp-input-bg: #eef0f4;
+  --ytpp-bg: #ffffff;
+  --ytpp-fg: #000000;
+  --ytpp-muted: #6e6e6e;
+  --ytpp-border: #d4d4cf;
+  --ytpp-input-bg: #f4f4f2;
+  --ytpp-cta-bg: #000000;
+  --ytpp-cta-fg: #ffffff;
 }
 .ytpp-bm-header {
   display: flex;
@@ -100,25 +101,26 @@ const BOOKMARK_CSS = `
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
 }
 .ytpp-bm-time-badge {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(255, 45, 70, 0.2);
-  color: #ff6b7d;
-  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #d71921;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-}
-.ytpp-bm-card[data-theme="light"] .ytpp-bm-time-badge {
-  background: rgba(255, 45, 70, 0.12);
-  color: #e11d48;
+  letter-spacing: 0.04em;
 }
 .ytpp-bm-video-title {
   font-size: 12px;
-  color: var(--ytpp-muted, #94a3b8);
+  color: var(--ytpp-muted, #8c8c8c);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -126,18 +128,17 @@ const BOOKMARK_CSS = `
 .ytpp-bm-input {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 8px;
-  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.12));
-  background: var(--ytpp-input-bg, rgba(255, 255, 255, 0.06));
-  color: var(--ytpp-fg, #f8fafc);
+  border-radius: 12px;
+  border: 1px solid var(--ytpp-border, #262626);
+  background: var(--ytpp-input-bg, #111111);
+  color: var(--ytpp-fg, #ffffff);
   font: inherit;
   font-size: 13px;
-  padding: 8px 10px;
+  padding: 9px 12px;
   outline: none;
 }
 .ytpp-bm-input:focus {
-  border-color: #ff2d46;
-  box-shadow: 0 0 0 2px rgba(255, 45, 70, 0.25);
+  border-color: var(--ytpp-fg, #ffffff);
 }
 .ytpp-bm-actions {
   display: flex;
@@ -146,8 +147,11 @@ const BOOKMARK_CSS = `
   gap: 8px;
 }
 .ytpp-bm-hint {
-  font-size: 11px;
-  color: var(--ytpp-muted, #94a3b8);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ytpp-muted, #8c8c8c);
 }
 .ytpp-bm-btn-group {
   display: flex;
@@ -155,40 +159,48 @@ const BOOKMARK_CSS = `
 }
 .ytpp-bm-btn {
   appearance: none;
-  border: none;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   cursor: pointer;
 }
 .ytpp-bm-btn.cancel {
   background: transparent;
-  color: var(--ytpp-muted, #94a3b8);
+  border-color: var(--ytpp-border, #262626);
+  color: var(--ytpp-muted, #8c8c8c);
 }
 .ytpp-bm-btn.cancel:hover {
-  background: rgba(148, 163, 184, 0.14);
+  color: var(--ytpp-fg, #ffffff);
+  border-color: var(--ytpp-fg, #ffffff);
 }
 .ytpp-bm-btn.save {
-  background: #ff2d46;
-  color: #ffffff;
+  background: var(--ytpp-cta-bg, #ffffff);
+  color: var(--ytpp-cta-fg, #000000);
 }
 .ytpp-bm-btn.save:hover {
-  background: #e11d38;
+  background: #d71921;
+  color: #ffffff;
 }
 .ytpp-bm-close {
   appearance: none;
-  border: none;
+  border: 1px solid var(--ytpp-border, #262626);
   background: transparent;
-  color: var(--ytpp-muted, #94a3b8);
+  color: var(--ytpp-muted, #8c8c8c);
   cursor: pointer;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1;
-  padding: 2px 4px;
-  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
 }
 .ytpp-bm-close:hover {
-  background: rgba(148, 163, 184, 0.16);
+  color: var(--ytpp-fg, #ffffff);
+  border-color: var(--ytpp-fg, #ffffff);
 }
 `;
 

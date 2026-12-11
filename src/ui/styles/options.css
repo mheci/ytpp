@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YTPP v2.0 — Full-Page Options & Analytics Dashboard (Obsidian Precision)
+   YTPP v2.1 — Nothing (YT) Full-Page Dashboard (Pure OLED / Chalk, 20px)
    ========================================================================== */
 
 body.ytpp-options-body {
@@ -9,32 +9,22 @@ body.ytpp-options-body {
 
 .ytpp-shell {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
   min-height: 100vh;
 }
 
-/* Sidebar — clean navigation, zero duplicate controls */
+/* Sidebar — stark monochrome with capsule navigation */
 .ytpp-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  background: var(--ytpp-surface);
+  background: var(--ytpp-bg);
   border-right: 1px solid var(--ytpp-border);
-  padding: 18px 12px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.ytpp-sidebar::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--ytpp-prism-gradient);
+  gap: 20px;
 }
 
 .ytpp-sidebar-brand {
@@ -45,57 +35,73 @@ body.ytpp-options-body {
 }
 
 .ytpp-sidebar-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
 .ytpp-sidebar-name {
-  font-size: 15.5px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 14.5px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   margin: 0;
 }
 
 .ytpp-sidebar-sub {
-  font-size: 11px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
   color: var(--ytpp-text-muted);
 }
 
 .ytpp-nav {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   flex: 1;
 }
 
 .ytpp-nav-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
-  border-radius: var(--ytpp-radius-sm);
+  padding: 10px 14px;
+  border-radius: var(--ytpp-radius-pill);
   border: 1px solid transparent;
   background: transparent;
   color: var(--ytpp-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--ytpp-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
   text-align: left;
   transition: all var(--ytpp-transition);
 }
 
+.ytpp-nav-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .ytpp-nav-item:hover {
-  background: var(--ytpp-surface-2);
+  background: var(--ytpp-surface);
+  border-color: var(--ytpp-border);
   color: var(--ytpp-text);
 }
 
 .ytpp-nav-item[aria-current='page'] {
-  background: var(--ytpp-accent-soft);
-  border-color: var(--ytpp-accent-border);
-  color: var(--ytpp-accent);
-  font-weight: 600;
+  background: var(--ytpp-contrast-bg);
+  border-color: var(--ytpp-contrast-bg);
+  color: var(--ytpp-contrast-fg);
+  font-weight: 700;
 }
 
 /* Main Content */
@@ -110,7 +116,7 @@ body.ytpp-options-body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 28px;
+  padding: 18px 28px;
   border-bottom: 1px solid var(--ytpp-border);
   background: var(--ytpp-bg);
   position: sticky;
@@ -120,13 +126,15 @@ body.ytpp-options-body {
 
 .ytpp-topbar-title {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .ytpp-topbar-desc {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-size: 12.5px;
   color: var(--ytpp-text-secondary);
 }
@@ -140,7 +148,7 @@ body.ytpp-options-body {
   gap: 18px;
 }
 
-/* Responsive Grids — aligned, symmetrical, zero ragged holes */
+/* Giant Tabular Mono KPI Widgets with Dot-Matrix Accents */
 .ytpp-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -148,33 +156,47 @@ body.ytpp-options-body {
 }
 
 .ytpp-kpi-card {
-  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+}
+
+.ytpp-kpi-dots {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64px;
+  height: 44px;
+  pointer-events: none;
+  color: var(--ytpp-text);
 }
 
 .ytpp-kpi-label {
-  font-size: 11px;
-  font-weight: 600;
+  font-family: var(--ytpp-font-mono);
+  font-size: 10px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ytpp-text-secondary);
+  letter-spacing: 0.14em;
+  color: var(--ytpp-text-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .ytpp-kpi-value {
-  font-size: 24px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 .ytpp-kpi-sub {
   font-size: 11.5px;
-  color: var(--ytpp-text-muted);
+  color: var(--ytpp-text-secondary);
 }
 
 /* Module Power Grid (2x4 on Overview) */
@@ -185,19 +207,19 @@ body.ytpp-options-body {
 }
 
 .ytpp-power-tile {
-  padding: 12px 13px;
+  padding: 14px;
   border-radius: var(--ytpp-radius-sm);
   border: 1px solid var(--ytpp-border);
   background: var(--ytpp-bg-subtle);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 9px;
   transition: border-color var(--ytpp-transition);
 }
 
 .ytpp-power-tile.is-on {
-  border-color: var(--ytpp-accent-border);
+  border-color: var(--ytpp-contrast-bg);
 }
 
 .ytpp-power-tile-head {
@@ -205,12 +227,6 @@ body.ytpp-options-body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.ytpp-power-tile-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ytpp-text);
 }
 
 .ytpp-power-tile-desc {
@@ -260,17 +276,18 @@ body.ytpp-options-body {
 
 .ytpp-chart-bar:hover,
 .ytpp-chart-bar:focus {
-  opacity: 0.85;
+  opacity: 0.9 !important;
   outline: none;
 }
 
 .ytpp-chart-tooltip {
-  margin-top: 8px;
-  padding: 8px 11px;
-  border-radius: var(--ytpp-radius-sm);
+  margin-top: 10px;
+  padding: 9px 13px;
+  border-radius: var(--ytpp-radius-pill);
   background: var(--ytpp-bg-subtle);
   border: 1px solid var(--ytpp-border);
-  font-size: 12px;
+  font-family: var(--ytpp-font-mono);
+  font-size: 11.5px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -281,8 +298,8 @@ body.ytpp-options-body {
 .ytpp-channel-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 0;
+  gap: 6px;
+  padding: 8px 0;
 }
 
 .ytpp-channel-row + .ytpp-channel-row {
@@ -320,7 +337,7 @@ body.ytpp-options-body {
 .ytpp-shelf-thumb {
   position: relative;
   aspect-ratio: 16 / 9;
-  background: var(--ytpp-surface-2);
+  background: var(--ytpp-surface-elevated);
   overflow: hidden;
 }
 
@@ -333,18 +350,19 @@ body.ytpp-options-body {
 
 .ytpp-shelf-time {
   position: absolute;
-  right: 6px;
+  right: 8px;
   bottom: 8px;
-  background: rgba(11, 12, 16, 0.88);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #333333;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--ytpp-radius-pill);
 }
 
 .ytpp-shelf-body {
-  padding: 10px 12px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -367,7 +385,7 @@ body.ytpp-options-body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 4px;
+  padding-top: 6px;
 }
 
 /* History Explorer */
@@ -389,13 +407,13 @@ body.ytpp-options-body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 10px 14px;
 }
 
 .ytpp-history-drawer {
   border-top: 1px solid var(--ytpp-border);
   background: var(--ytpp-bg-subtle);
-  padding: 12px 14px;
+  padding: 14px 16px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
@@ -406,10 +424,10 @@ body.ytpp-options-body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 9px;
+  padding: 7px 11px;
   background: var(--ytpp-surface);
   border: 1px solid var(--ytpp-border);
-  border-radius: var(--ytpp-radius-xs);
+  border-radius: var(--ytpp-radius-sm);
   font-size: 12px;
 }
 
@@ -425,7 +443,7 @@ body.ytpp-options-body {
   grid-template-columns: 28px minmax(0, 1fr) 175px;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 10px 13px;
   background: var(--ytpp-bg-subtle);
   border: 1px solid var(--ytpp-border);
   border-radius: var(--ytpp-radius-sm);
@@ -436,7 +454,7 @@ body.ytpp-options-body {
   height: 24px;
   padding: 0;
   border: 1px solid var(--ytpp-border-strong);
-  border-radius: 6px;
+  border-radius: 50%;
   background: transparent;
   cursor: pointer;
 }
@@ -449,19 +467,18 @@ body.ytpp-options-body {
 }
 
 .ytpp-preset-card {
-  padding: 13px;
-  border-radius: var(--ytpp-radius-md);
+  padding: 14px;
+  border-radius: var(--ytpp-radius-sm);
   border: 1px solid var(--ytpp-border);
   background: var(--ytpp-bg-subtle);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: border-color var(--ytpp-transition), background var(--ytpp-transition);
+  gap: 7px;
+  transition: border-color var(--ytpp-transition);
 }
 
 .ytpp-preset-card.is-active {
-  border-color: var(--ytpp-accent);
-  background: var(--ytpp-accent-soft);
+  border-color: var(--ytpp-contrast-bg);
 }
 
 .ytpp-rules-grid {
@@ -475,14 +492,14 @@ body.ytpp-options-body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: var(--ytpp-radius-sm);
   border: 1px solid var(--ytpp-border);
   background: var(--ytpp-bg-subtle);
 }
 
 .ytpp-rule-card.is-enabled {
-  border-color: var(--ytpp-accent-border);
+  border-color: var(--ytpp-contrast-bg);
 }
 
 /* Keycap / Shortcut table */
@@ -490,13 +507,13 @@ body.ytpp-options-body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 7px;
+  padding: 2px 8px;
   min-width: 24px;
   font-family: var(--ytpp-font-mono);
   font-size: 11px;
-  font-weight: 600;
-  border-radius: 5px;
-  background: var(--ytpp-surface-2);
+  font-weight: 700;
+  border-radius: var(--ytpp-radius-pill);
+  background: var(--ytpp-surface-elevated);
   border: 1px solid var(--ytpp-border-strong);
   color: var(--ytpp-text);
   white-space: nowrap;
@@ -513,7 +530,7 @@ body.ytpp-options-body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 11px;
   border-radius: var(--ytpp-radius-sm);
   background: var(--ytpp-bg-subtle);
   border: 1px solid var(--ytpp-border);
@@ -537,7 +554,7 @@ body.ytpp-options-body {
   align-items: flex-start;
 }
 
-/* Responsive Breakpoint (<= 880px): sticky horizontal top nav + single-column cards */
+/* Responsive Breakpoint (<= 880px): sticky horizontal capsule nav + single-column cards */
 @media (max-width: 880px) {
   .ytpp-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -557,14 +574,14 @@ body.ytpp-options-body {
   .ytpp-nav {
     flex-direction: row;
     overflow-x: auto;
-    gap: 4px;
+    gap: 5px;
     padding-bottom: 2px;
   }
 
   .ytpp-nav-item {
     white-space: nowrap;
-    padding: 7px 10px;
-    font-size: 12px;
+    padding: 7px 12px;
+    font-size: 11px;
   }
 
   .ytpp-topbar {

@@ -330,10 +330,10 @@ const PICKER_SHADOW_CSS = `
 .ytpp-picker-highlight {
   position: fixed;
   box-sizing: border-box;
-  border: 2px solid #ff2d46;
-  background: rgba(255, 45, 70, 0.14);
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(17, 19, 25, 0.55), 0 6px 24px rgba(255, 45, 70, 0.22);
+  border: 2px solid #d71921;
+  background: rgba(215, 25, 33, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), 0 6px 24px rgba(215, 25, 33, 0.18);
   pointer-events: none !important;
   transition: top 55ms ease-out, left 55ms ease-out, width 55ms ease-out, height 55ms ease-out;
   display: none;
@@ -343,12 +343,12 @@ const PICKER_SHADOW_CSS = `
   position: fixed;
   box-sizing: border-box;
   max-width: min(420px, calc(100vw - 16px));
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(17, 19, 25, 0.96);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 45, 70, 0.55);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #262626;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
   font-size: 12px;
   line-height: 1.35;
   pointer-events: none !important;
@@ -359,13 +359,17 @@ const PICKER_SHADOW_CSS = `
 
 .ytpp-picker-badge-selector {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: #fda4af;
+  color: #ffffff;
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .ytpp-picker-badge-meta {
-  color: #94a3b8;
-  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #8c8c8c;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   margin-top: 2px;
 }
 
@@ -379,13 +383,12 @@ const PICKER_SHADOW_CSS = `
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 7px 10px 7px 14px;
   border-radius: 999px;
-  background: rgba(17, 19, 25, 0.95);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px);
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #262626;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
   pointer-events: auto !important;
   font-size: 12px;
   user-select: none;
@@ -400,22 +403,26 @@ const PICKER_SHADOW_CSS = `
 }
 
 .ytpp-picker-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #ff2d46;
-  box-shadow: 0 0 8px rgba(255, 45, 70, 0.8);
+  background: #d71921;
+  box-shadow: 0 0 8px rgba(215, 25, 33, 0.75);
   flex-shrink: 0;
 }
 
 .ytpp-picker-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .ytpp-picker-hints {
-  color: #94a3b8;
+  color: #8c8c8c;
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -423,7 +430,8 @@ const PICKER_SHADOW_CSS = `
 }
 
 .ytpp-picker-status {
-  color: #10b981;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #d71921;
   font-size: 11px;
   font-weight: 500;
   max-width: 180px;
@@ -434,36 +442,38 @@ const PICKER_SHADOW_CSS = `
 
 .ytpp-picker-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.07);
-  color: #f8fafc;
+  border: 1px solid #262626;
+  background: #1a1a1a;
+  color: #ffffff;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 12px;
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
 }
 
 .ytpp-picker-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
+  background: #262626;
+  border-color: #3a3a3a;
 }
 
 .ytpp-picker-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 
 .ytpp-picker-btn-done {
-  background: #ff2d46;
-  border-color: #ff2d46;
-  color: #ffffff;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
 }
 
 .ytpp-picker-btn-done:hover {
-  background: #e11d38;
-  border-color: #e11d38;
+  background: #e5e5e5;
+  border-color: #e5e5e5;
 }
 `;
 
@@ -703,10 +713,10 @@ export class ElementPicker {
       },
     });
 
-    const doneBtn = el('button', {
+    const exitBtn = el('button', {
       className: 'ytpp-picker-btn ytpp-picker-btn-done',
       type: 'button',
-      text: 'Done',
+      text: 'Exit',
       on: {
         click: (ev) => {
           ev.preventDefault();
@@ -727,7 +737,7 @@ export class ElementPicker {
       }),
       this.statusEl,
       this.undoBtn,
-      doneBtn,
+      exitBtn,
     );
 
     shadow.appendChild(this.highlightBox);

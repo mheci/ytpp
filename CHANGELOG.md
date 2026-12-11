@@ -4,6 +4,14 @@ All notable changes to **YTPP — Prism for YouTube** are documented in this fil
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-11
+
+### Changed
+- **Full Brand & Design System Transition — `YTPP — Nothing (YT)`**:
+  - Replaced gradient accents with pure `#000000` OLED black dark mode (`#f4f4f2` chalk light mode), `#111111` `20px`-radius widget surfaces, `999px` capsule buttons/tabs/toggles, wide-tracked uppercase monospace headers, dot-matrix accents, stark `#ffffff`/`#000000` high-contrast active states, and a single signature `#d71921` Nothing Red indicator dot.
+  - Regenerated bespoke dot-matrix play-triangle icons (`public/icons/icon.svg` + `icon-{16,32,48,96,128,256}.png`) and OLED hero banner (`assets/brand-banner.svg`).
+  - Unified every Shadow DOM in-page overlay (`ResumePrompt`, `SponsorBlock` toast/pills/drawer, `Enhancer` toasts/Command Palette/Bookmarks/A-B Loop/Speed/Wheel HUD, and `ElementPicker`) to match the monochrome **Nothing (YT)** design language while keeping all v2.0.0/v2.0.1 zero-footprint, `pointer-events: none`, and `400×560` Firefox cold-open guarantees intact.
+
 ## [2.0.1] - 2026-12-11
 
 ### Fixed
