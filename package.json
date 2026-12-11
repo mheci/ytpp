@@ -21,7 +21,7 @@
     "sign:firefox": "node scripts/sign-firefox.mjs"
   },
   "dependencies": {
-    "preact": "^10.25.4"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@types/firefox-webext-browser": "^120.0.4",
