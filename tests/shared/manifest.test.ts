@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildManifest,
   DEFAULT_GECKO_ID,
@@ -7,6 +7,22 @@ import {
 } from '../../src/manifest.js';
 
 describe('manifest', () => {
+  const prevGeckoId = process.env.YTPP_GECKO_ID;
+  const prevAmoChannel = process.env.YTPP_AMO_CHANNEL;
+
+  beforeEach(() => {
+    delete process.env.YTPP_GECKO_ID;
+    delete process.env.YTPP_AMO_CHANNEL;
+  });
+
+  afterEach(() => {
+    if (prevGeckoId === undefined) delete process.env.YTPP_GECKO_ID;
+    else process.env.YTPP_GECKO_ID = prevGeckoId;
+
+    if (prevAmoChannel === undefined) delete process.env.YTPP_AMO_CHANNEL;
+    else process.env.YTPP_AMO_CHANNEL = prevAmoChannel;
+  });
+
   it('generates a Firefox-first MV3 manifest with strict CSP, MAIN-world bridge, and privacy metadata', () => {
     const manifest = buildManifest({ version: '1.1.0', amoChannel: 'unlisted' });
 
@@ -41,7 +57,11 @@ describe('manifest', () => {
     expect(manifest.content_scripts[2]?.run_at).toBe('document_idle');
   });
 
-  it('omits update_url when targeting the listed AMO channel', () => {
+  it('omits update_url when targeting the listed AMO channel and honors YTPP_GECKO_ID env', () => {
+    process.env.YTPP_GECKO_ID = 'env-ytpp@example.org';
+    const fromEnv = buildManifest({ amoChannel: 'unlisted' });
+    expect(fromEnv.browser_specific_settings.gecko.id).toBe('env-ytpp@example.org');
+
     const manifest = buildManifest({ geckoId: 'custom-ytpp@example.org', amoChannel: 'listed' });
     expect(manifest.browser_specific_settings.gecko.id).toBe('custom-ytpp@example.org');
     expect(manifest.browser_specific_settings.gecko.update_url).toBeUndefined();
