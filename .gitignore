@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build & signing artifacts
+dist/
+*.xpi
+*.zip
+
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+
+# Test & coverage
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

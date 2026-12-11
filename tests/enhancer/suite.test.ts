@@ -1,0 +1,266 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createDefaultSettings, DEFAULT_ENHANCER_SETTINGS } from '@shared/defaults';
+import * as messages from '@shared/messages';
+import { EnhancerSuite } from '../../src/features/enhancer/index';
+
+describe('EnhancerSuite orchestrator', () => {
+  beforeEach(() => {
+    document.body.textContent = '';
+    window.history.replaceState({}, '', '/watch?v=dQw4w9WgXcQ');
+  });
+
+  afterEach(() => {
+    document.body.textContent = '';
+  });
+
+  it('builds complete Spotlight Command Palette commands including presets, speed, loop, audio, and tools', () => {
+    const onApplyElementPreset = vi.fn();
+    const onToggleElementPicker = vi.fn();
+    const onOpenDashboard = vi.fn();
+
+    const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS, {
+      onApplyElementPreset,
+      onToggleElementPicker,
+      onOpenDashboard,
+    });
+
+    const commands = suite.buildPaletteCommands();
+    const ids = new Set(commands.map((c) => c.id));
+
+    expect(ids.has('preset-zen-study')).toBe(true);
+    expect(ids.has('preset-clean-focus')).toBe(true);
+    expect(ids.has('preset-no-shorts')).toBe(true);
+    expect(ids.has('preset-default')).toBe(true);
+    expect(ids.has('toggle-element-picker')).toBe(true);
+    expect(ids.has('speed-1x')).toBe(true);
+    expect(ids.has('speed-1.25x')).toBe(true);
+    expect(ids.has('speed-1.5x')).toBe(true);
+    expect(ids.has('speed-2x')).toBe(true);
+    expect(ids.has('speed-2.5x')).toBe(true);
+    expect(ids.has('ab-loop-set-a')).toBe(true);
+    expect(ids.has('ab-loop-set-b')).toBe(true);
+    expect(ids.has('ab-loop-clear')).toBe(true);
+    expect(ids.has('capture-screenshot')).toBe(true);
+    expect(ids.has('add-bookmark')).toBe(true);
+    expect(ids.has('audio-boost-cycle')).toBe(true);
+    expect(ids.has('audio-night-mode')).toBe(true);
+    expect(ids.has('sponsorblock-submit')).toBe(true);
+    expect(ids.has('toggle-pip')).toBe(true);
+    expect(ids.has('open-dashboard')).toBe(true);
+    expect(ids.has('quality-4k')).toBe(true);
+    expect(ids.has('quality-1440p')).toBe(true);
+    expect(ids.has('quality-1080p')).toBe(true);
+    expect(ids.has('quality-720p')).toBe(true);
+    expect(ids.has('quality-auto')).toBe(true);
+    expect(ids.has('codec-auto')).toBe(true);
+    expect(ids.has('codec-h264')).toBe(true);
+    expect(ids.has('codec-vp9')).toBe(true);
+    expect(ids.has('codec-av1')).toBe(true);
+
+    const pickerCmd = commands.find((c) => c.id === 'toggle-element-picker');
+    pickerCmd?.run();
+    expect(onToggleElementPicker).toHaveBeenCalledTimes(1);
+
+    const dashCmd = commands.find((c) => c.id === 'open-dashboard');
+    dashCmd?.run();
+    expect(onOpenDashboard).toHaveBeenCalledTimes(1);
+
+    suite.destroy();
+  });
+
+  it('mounts player controls into .ytp-right-controls and cleans up on destroy', () => {
+    const rightControls = document.createElement('div');
+    rightControls.className = 'ytp-right-controls';
+    document.body.appendChild(rightControls);
+
+    const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS);
+    suite.start();
+
+    const cluster = document.getElementById('ytpp-player-controls-cluster');
+    expect(cluster).not.toBeNull();
+    expect(cluster?.querySelectorAll('button.ytpp-ctrl-btn')).toHaveLength(5);
+
+    suite.destroy();
+    expect(document.getElementById('ytpp-player-controls-cluster')).toBeNull();
+  });
+
+  it('handles content-script messages for speed, audio, pause, and active video state', async () => {
+    const video = document.createElement('video');
+    video.className = 'html5-main-video';
+    video.playbackRate = 1.0;
+    const pauseSpy = vi.spyOn(video, 'pause').mockImplementation(() => {});
+    Object.defineProperty(video, 'paused', { value: false, configurable: true });
+    document.body.appendChild(video);
+
+    const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS, {
+      onSaveDefaultSpeed: vi.fn(),
+      onSaveChannelSpeed: vi.fn(),
+    });
+    suite.start();
+
+    const speedRes = await suite.handleMessage({ type: 'UI_SET_SPEED', speed: 1.75 });
+    expect(speedRes).toEqual({ handled: true, data: { ok: true, speed: 1.75 } });
+    expect(video.playbackRate).toBe(1.75);
+
+    const stateRes = await suite.handleMessage({ type: 'UI_GET_ACTIVE_VIDEO_STATE' });
+    expect(stateRes.handled).toBe(true);
+    if (stateRes.handled) {
+      const state = stateRes.data as { videoId: string; playbackRate: number } | null;
+      expect(state?.videoId).toBe('dQw4w9WgXcQ');
+      expect(state?.playbackRate).toBe(1.75);
+    }
+
+    const pauseRes = await suite.handleMessage({ type: 'TAB_PAUSE_VIDEO' });
+    expect(pauseRes).toEqual({ handled: true, data: { ok: true } });
+    expect(pauseSpy).toHaveBeenCalledTimes(1);
+
+    const unhandled = await suite.handleMessage({ type: 'SETTINGS_GET' });
+    expect(unhandled).toEqual({ handled: false });
+
+    suite.destroy();
+  });
+
+  it('gates SponsorBlock player control button on sponsorSubmitEnabled and updateFullSettings', () => {
+    const rightControls = document.createElement('div');
+    rightControls.className = 'ytp-right-controls';
+    document.body.appendChild(rightControls);
+
+    const suite = new EnhancerSuite(
+      DEFAULT_ENHANCER_SETTINGS,
+      {},
+      { sponsorSubmitEnabled: false },
+    );
+    suite.start();
+
+    expect(
+      document.querySelector('#ytpp-player-controls-cluster [data-ytpp-action="sponsorblock"]'),
+    ).toBeNull();
+
+    const full = createDefaultSettings();
+    full.sponsorBlock.showSubmitButton = true;
+    suite.updateFullSettings(full);
+    expect(
+      document.querySelector('#ytpp-player-controls-cluster [data-ytpp-action="sponsorblock"]'),
+    ).not.toBeNull();
+
+    full.sponsorBlock.showSubmitButton = false;
+    suite.updateFullSettings(full);
+    expect(
+      document.querySelector('#ytpp-player-controls-cluster [data-ytpp-action="sponsorblock"]'),
+    ).toBeNull();
+
+    suite.destroy();
+  });
+
+  it('persists UI_SET_AUDIO and speed updates using narrow SETTINGS_UPDATE patches', async () => {
+    const sendSpy = vi
+      .spyOn(messages, 'sendMessage')
+      .mockResolvedValue({ ok: true, data: createDefaultSettings() });
+
+    const video = document.createElement('video');
+    video.className = 'html5-main-video';
+    video.playbackRate = 1.0;
+    document.body.appendChild(video);
+
+    const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS);
+    suite.start();
+
+    const audioRes = await suite.handleMessage({
+      type: 'UI_SET_AUDIO',
+      boostPercent: 200,
+      nightMode: true,
+    });
+    expect(audioRes).toEqual({ handled: true, data: { ok: true } });
+    expect(sendSpy).toHaveBeenCalledWith({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          audio: {
+            boostPercent: 200,
+            nightMode: true,
+            monoDownmix: false,
+          },
+        },
+      },
+    });
+
+    sendSpy.mockClear();
+    await suite.handleMessage({ type: 'UI_SET_SPEED', speed: 1.5 });
+    expect(sendSpy).toHaveBeenCalledWith({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          speed: { defaultSpeed: 1.5 },
+        },
+      },
+    });
+
+    suite.destroy();
+  });
+
+  it('handles UI_SET_QUALITY, UI_SET_CODEC, and UI_GET_MEDIA_INFO with narrow patches and safety guard', async () => {
+    const sendSpy = vi
+      .spyOn(messages, 'sendMessage')
+      .mockResolvedValue({ ok: true, data: createDefaultSettings() });
+
+    const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS);
+    suite.start();
+
+    const qRes = await suite.handleMessage({
+      type: 'UI_SET_QUALITY',
+      targetQuality: 'hd2160',
+      enabled: true,
+    });
+    expect(qRes).toEqual({ handled: true, data: { ok: true, targetQuality: 'hd2160' } });
+    expect(sendSpy).toHaveBeenCalledWith({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          quality: {
+            enabled: true,
+            targetQuality: 'hd2160',
+            channelQualities: {},
+          },
+        },
+      },
+    });
+
+    sendSpy.mockClear();
+    // Attempt to block all 3 video codecs -> safety guard keeps H.264 unblocked!
+    const cRes = await suite.handleMessage({
+      type: 'UI_SET_CODEC',
+      preset: 'custom',
+      enabled: true,
+      blockAv1: true,
+      blockVp9: true,
+      blockH264: true,
+      block60fps: true,
+      blockHdr: false,
+    });
+    expect(cRes).toEqual({
+      handled: true,
+      data: { ok: true, preset: 'custom', reloadRecommended: true },
+    });
+    expect(sendSpy).toHaveBeenCalledWith({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          codec: {
+            enabled: true,
+            preset: 'custom',
+            blockAv1: true,
+            blockVp9: true,
+            blockH264: false,
+            block60fps: true,
+            blockHdr: false,
+          },
+        },
+      },
+    });
+
+    const mediaRes = await suite.handleMessage({ type: 'UI_GET_MEDIA_INFO' });
+    expect(mediaRes.handled).toBe(true);
+
+    suite.destroy();
+  });
+});

@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug, YouTube layout change, or Firefox issue in YTPP — Prism for YouTube.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a YouTube video (e.g., https://www.youtube.com/watch?v=...)
+        2. Enable ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: YTPP Version
+      placeholder: "e.g., 1.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: firefox
+    attributes:
+      label: Firefox Version & OS
+      placeholder: "e.g., Firefox 136 on Windows 11 / Linux / macOS"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Errors or Screenshots (optional)
+      description: Any relevant Browser Console errors (never include private tokens or user IDs).

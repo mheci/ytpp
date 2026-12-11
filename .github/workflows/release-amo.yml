@@ -1,0 +1,160 @@
+name: Release & Sign Firefox Add-on (AMO)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Mozilla AMO signing channel'
+        type: choice
+        required: true
+        default: unlisted
+        options:
+          - unlisted
+          - listed
+      dry_run:
+        description: 'Dry run (build, lint, and package only — skip AMO signing & release)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-amo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Sign & Publish YTPP
+    runs-on: ubuntu-latest
+    env:
+      YTPP_AMO_CHANNEL: ${{ inputs.channel || 'unlisted' }}
+      YTPP_GECKO_ID: ${{ vars.YTPP_GECKO_ID || 'ytpp-20401696@ytpp.dev' }}
+      DRY_RUN: ${{ inputs.dry_run || false }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve version & validate tag match
+        id: meta
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "version=${PKG_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${PKG_VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            EXPECTED="v${PKG_VERSION}"
+            if [[ "${GITHUB_REF_NAME}" != "${EXPECTED}" ]]; then
+              echo "::error::Git tag '${GITHUB_REF_NAME}' does not match package.json version '${EXPECTED}'."
+              exit 1
+            fi
+          fi
+
+      - name: Run TypeScript check, Vitest suite & security gate
+        run: |
+          npm run typecheck
+          npm test
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const forbidden = [/\.\s*innerHTML\s*=/, /\.\s*outerHTML\s*=/, /\binsertAdjacentHTML\s*\(/, /\bdangerouslySetInnerHTML\b/, /\beval\s*\(/, /\bnew\s+Function\s*\(/];
+            function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(/\.(ts|tsx|js|html)$/.test(e.name)){const t=fs.readFileSync(p,"utf8");for(const r of forbidden){if(r.test(t)){console.error("Forbidden pattern:",p,r);process.exit(1);}}}}}
+            walk("src");
+          '
+
+      - name: Build extension, lint, package .zip & reviewer source archive
+        run: |
+          npm run build
+          if [[ "${YTPP_AMO_CHANNEL}" == "listed" ]]; then
+            npm run lint:ext:listed
+          else
+            npm run lint:ext
+          fi
+          npm run package:firefox
+          npm run package:source
+
+      - name: Sign extension on Mozilla AMO
+        if: ${{ env.DRY_RUN != 'true' }}
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: npm run sign:firefox
+
+      - name: Normalize signed XPI filename & generate SHA256SUMS.txt
+        id: artifacts
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          XPI_FILE=$(find dist/artifacts -maxdepth 1 -name '*.xpi' | head -n 1 || true)
+          if [[ -n "${XPI_FILE}" ]]; then
+            TARGET_XPI="dist/artifacts/ytpp-${VERSION}.xpi"
+            if [[ "${XPI_FILE}" != "${TARGET_XPI}" ]]; then
+              mv "${XPI_FILE}" "${TARGET_XPI}"
+            fi
+            echo "xpi_path=${TARGET_XPI}" >> "$GITHUB_OUTPUT"
+            echo "xpi_name=ytpp-${VERSION}.xpi" >> "$GITHUB_OUTPUT"
+          fi
+          (cd dist/artifacts && sha256sum *.zip *.xpi 2>/dev/null || sha256sum *.zip) > dist/artifacts/SHA256SUMS.txt
+          cat dist/artifacts/SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytpp-release-v${{ steps.meta.outputs.version }}-${{ env.YTPP_AMO_CHANNEL }}
+          path: dist/artifacts/*
+
+      - name: Publish GitHub Release
+        if: ${{ env.DRY_RUN != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          TITLE="YTPP — Prism for YouTube ${TAG}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/artifacts/* --clobber
+          else
+            gh release create "${TAG}" dist/artifacts/* \
+              --title "${TITLE}" \
+              --generate-notes
+          fi
+
+      - name: Update self-hosted updates.json on main (unlisted channel only)
+        if: ${{ env.DRY_RUN != 'true' && env.YTPP_AMO_CHANNEL == 'unlisted' && steps.artifacts.outputs.xpi_path != '' }}
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          XPI_NAME="${{ steps.artifacts.outputs.xpi_name }}"
+          XPI_PATH="${{ steps.artifacts.outputs.xpi_path }}"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${XPI_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+
+          node scripts/generate-updates-json.mjs \
+            --version "${VERSION}" \
+            --gecko-id "${YTPP_GECKO_ID}" \
+            --url "${DOWNLOAD_URL}" \
+            --xpi "${XPI_PATH}" \
+            --min-version "128.0"
+
+          if ! git diff --quiet updates.json; then
+            git add updates.json
+            git commit -m "chore(release): update Firefox self-hosted manifest for ${TAG}"
+            git push origin main
+          fi

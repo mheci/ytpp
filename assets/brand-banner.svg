@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="YTPP — Prism for YouTube: Precision Control for YouTube on Firefox">
+  <defs>
+    <linearGradient id="bg-canvas" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0d14"/>
+      <stop offset="55%" stop-color="#111524"/>
+      <stop offset="100%" stop-color="#0d0b18"/>
+    </linearGradient>
+    <radialGradient id="glow-crimson" cx="18%" cy="46%" r="42%">
+      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ff2d46" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-violet" cx="82%" cy="32%" r="44%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="prism-grad" x1="10%" y1="5%" x2="90%" y2="95%">
+      <stop offset="0%" stop-color="#ff2d46"/>
+      <stop offset="52%" stop-color="#e93588"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="prism-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b84"/>
+      <stop offset="100%" stop-color="#ff2d46"/>
+    </linearGradient>
+    <linearGradient id="prism-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c026d3"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="badge-border" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.55"/>
+    </linearGradient>
+    <pattern id="studio-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Base Studio Canvas -->
+  <rect width="1280" height="360" rx="20" fill="url(#bg-canvas)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#studio-grid)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#glow-crimson)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#glow-violet)"/>
+  <rect x="1" y="1" width="1278" height="358" rx="19" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+
+  <!-- Subtle Spectral Accent Beam -->
+  <line x1="88" y1="316" x2="1192" y2="316" stroke="url(#badge-border)" stroke-width="1.5" opacity="0.5"/>
+
+  <!-- Prism Emblem (left hero) -->
+  <g transform="translate(88, 92)">
+    <rect x="0" y="0" width="168" height="168" rx="40" fill="#0d1019" stroke="url(#badge-border)" stroke-width="2.5"/>
+    <g transform="translate(20, 20)">
+      <polygon points="64,12 110,38 110,90 64,116 18,90 18,38" fill="url(#prism-grad)"/>
+      <polygon points="64,12 110,38 64,64 18,38" fill="url(#prism-top)" opacity="0.48"/>
+      <polygon points="110,38 110,90 64,116 64,64" fill="url(#prism-bottom)" opacity="0.52"/>
+      <polygon points="48,40 48,88 90,64" fill="#ffffff"/>
+    </g>
+  </g>
+
+  <!-- Wordmark & Tagline -->
+  <g transform="translate(296, 108)">
+    <text x="0" y="54" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="64" font-weight="800" letter-spacing="-1.5">YTPP</text>
+    <!-- PRISM pill -->
+    <rect x="190" y="12" width="102" height="34" rx="17" fill="rgba(168,85,247,0.16)" stroke="url(#badge-border)" stroke-width="1.5"/>
+    <text x="241" y="34" text-anchor="middle" fill="#e9d5ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="14" font-weight="700" letter-spacing="2.2">PRISM</text>
+
+    <!-- Version badge -->
+    <rect x="304" y="12" width="76" height="34" rx="17" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <text x="342" y="34" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600">v1.1.0</text>
+
+    <text x="0" y="96" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="24" font-weight="500" letter-spacing="-0.2">Precision Control for YouTube on Firefox</text>
+
+    <!-- Feature Pills Row -->
+    <g transform="translate(0, 126)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="13" font-weight="600">
+      <rect x="0" y="0" width="184" height="32" rx="16" fill="rgba(99,102,241,0.16)" stroke="rgba(99,102,241,0.42)" stroke-width="1"/>
+      <text x="92" y="21" text-anchor="middle" fill="#c7d2fe">History &amp; Smart Resume</text>
+
+      <rect x="196" y="0" width="150" height="32" rx="16" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.4)" stroke-width="1"/>
+      <text x="271" y="21" text-anchor="middle" fill="#a7f3d0">k-Anon SponsorBlock</text>
+
+      <rect x="358" y="0" width="170" height="32" rx="16" fill="rgba(255,45,70,0.15)" stroke="rgba(255,45,70,0.42)" stroke-width="1"/>
+      <text x="443" y="21" text-anchor="middle" fill="#fecdd3">168-Rule Element Hider</text>
+
+      <rect x="540" y="0" width="176" height="32" rx="16" fill="rgba(168,85,247,0.16)" stroke="rgba(168,85,247,0.44)" stroke-width="1"/>
+      <text x="628" y="21" text-anchor="middle" fill="#e9d5ff">Quality &amp; Codec Lock</text>
+
+      <rect x="728" y="0" width="156" height="32" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+      <text x="806" y="21" text-anchor="middle" fill="#cbd5e1">Firefox MV3 · Zero XSS</text>
+    </g>
+  </g>
+</svg>

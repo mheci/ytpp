@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose a new YouTube control, element rule, or power workflow for YTPP.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What YouTube annoyance or workflow gap would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should the feature behave in the YouTube player, Popup, or Dashboard?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature Area
+      options:
+        - History & Smart Resume
+        - SponsorBlock
+        - Element Controller
+        - Playback Quality & Codec Lock
+        - Power Enhancer (Speed, Audio, Loops, Palette)
+        - UI / Dashboard / Branding
+        - Other
+    validations:
+      required: true

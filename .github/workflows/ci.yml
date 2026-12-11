@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Test, Security Gate & Build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript strict check
+        run: npm run typecheck
+
+      - name: Run full Vitest suite
+        run: npm test
+
+      - name: Static security gate (zero unsafe DOM/eval sinks in src/)
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const forbidden = [
+              /\.\s*innerHTML\s*=/,
+              /\.\s*outerHTML\s*=/,
+              /\binsertAdjacentHTML\s*\(/,
+              /\bdangerouslySetInnerHTML\b/,
+              /\beval\s*\(/,
+              /\bnew\s+Function\s*\(/,
+              /\bdocument\.write\s*\(/,
+            ];
+            const hits = [];
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else if (/\.(ts|tsx|js|jsx|html)$/.test(ent.name)) {
+                  const text = fs.readFileSync(full, "utf8");
+                  for (const rx of forbidden) {
+                    if (rx.test(text)) hits.push(`${full}: matched ${rx}`);
+                  }
+                }
+              }
+            }
+            walk("src");
+            if (hits.length > 0) {
+              console.error("Security gate failed:\n" + hits.join("\n"));
+              process.exit(1);
+            }
+            console.log("Static security gate passed (0 unsafe sinks in src/).");
+          '
+
+      - name: Build & lint Firefox MV3 bundle (unlisted/self-hosted)
+        env:
+          YTPP_AMO_CHANNEL: unlisted
+          YTPP_GECKO_ID: ${{ vars.YTPP_GECKO_ID || 'ytpp-20401696@ytpp.dev' }}
+        run: |
+          npm run build
+          npm run lint:ext
+
+      - name: Verify Firefox MV3 bundle (listed AMO compliance)
+        if: matrix.node == 22
+        env:
+          YTPP_AMO_CHANNEL: listed
+          YTPP_GECKO_ID: ${{ vars.YTPP_GECKO_ID || 'ytpp-20401696@ytpp.dev' }}
+        run: |
+          npm run build
+          npm run lint:ext:listed
+
+      - name: Package Firefox extension & AMO reviewer source archive
+        if: matrix.node == 22
+        env:
+          YTPP_AMO_CHANNEL: unlisted
+          YTPP_GECKO_ID: ${{ vars.YTPP_GECKO_ID || 'ytpp-20401696@ytpp.dev' }}
+        run: |
+          npm run build
+          npm run package:firefox
+          npm run package:source
+
+      - name: Upload build artifacts
+        if: matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytpp-firefox-artifacts
+          path: dist/artifacts/*
+          retention-days: 14

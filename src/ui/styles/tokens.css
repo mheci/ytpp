@@ -1,0 +1,213 @@
+/* ==========================================================================
+   YTPP — Precision Studio Design Tokens (Dark & Light Adaptive, Zero CDN)
+   ========================================================================== */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ytpp-bg: #0f1117;
+  --ytpp-bg-subtle: #131620;
+  --ytpp-surface: #161a24;
+  --ytpp-surface-2: #1e2331;
+  --ytpp-surface-hover: #252b3b;
+
+  --ytpp-border: rgba(148, 163, 184, 0.14);
+  --ytpp-border-strong: rgba(148, 163, 184, 0.26);
+
+  --ytpp-text: #f1f5f9;
+  --ytpp-text-secondary: #94a3b8;
+  --ytpp-text-muted: #64748b;
+
+  --ytpp-accent: #ff2d46;
+  --ytpp-accent-hover: #ff475d;
+  --ytpp-accent-soft: rgba(255, 45, 70, 0.14);
+  --ytpp-accent-border: rgba(255, 45, 70, 0.34);
+
+  --ytpp-prism-violet: #a855f7;
+  --ytpp-prism-violet-soft: rgba(168, 85, 247, 0.14);
+  --ytpp-prism-violet-border: rgba(168, 85, 247, 0.34);
+  --ytpp-prism-gradient: linear-gradient(135deg, #ff2d46 0%, #c026d3 55%, #8b5cf6 100%);
+
+  --ytpp-emerald: #10b981;
+  --ytpp-emerald-soft: rgba(16, 185, 129, 0.14);
+  --ytpp-emerald-border: rgba(16, 185, 129, 0.34);
+
+  --ytpp-indigo: #6366f1;
+  --ytpp-indigo-soft: rgba(99, 102, 241, 0.15);
+  --ytpp-indigo-border: rgba(99, 102, 241, 0.36);
+
+  --ytpp-amber: #f59e0b;
+  --ytpp-amber-soft: rgba(245, 158, 11, 0.14);
+  --ytpp-amber-border: rgba(245, 158, 11, 0.35);
+
+  --ytpp-danger: #ef4444;
+  --ytpp-danger-soft: rgba(239, 68, 68, 0.14);
+
+  --ytpp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --ytpp-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.34);
+  --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-bg), 0 0 0 4px var(--ytpp-accent);
+
+  --ytpp-radius-xs: 6px;
+  --ytpp-radius-sm: 8px;
+  --ytpp-radius-md: 11px;
+  --ytpp-radius-lg: 14px;
+  --ytpp-radius-pill: 999px;
+
+  --ytpp-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --ytpp-font-mono: ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace;
+
+  --ytpp-transition: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --ytpp-bg: #f8fafc;
+  --ytpp-bg-subtle: #f1f5f9;
+  --ytpp-surface: #ffffff;
+  --ytpp-surface-2: #f1f5f9;
+  --ytpp-surface-hover: #e2e8f0;
+
+  --ytpp-border: rgba(15, 23, 42, 0.1);
+  --ytpp-border-strong: rgba(15, 23, 42, 0.2);
+
+  --ytpp-text: #0f172a;
+  --ytpp-text-secondary: #475569;
+  --ytpp-text-muted: #64748b;
+
+  --ytpp-accent: #e11d38;
+  --ytpp-accent-hover: #be123c;
+  --ytpp-accent-soft: rgba(225, 29, 56, 0.1);
+  --ytpp-accent-border: rgba(225, 29, 56, 0.28);
+
+  --ytpp-prism-violet: #9333ea;
+  --ytpp-prism-violet-soft: rgba(147, 51, 234, 0.1);
+  --ytpp-prism-violet-border: rgba(147, 51, 234, 0.28);
+  --ytpp-prism-gradient: linear-gradient(135deg, #e11d38 0%, #a21caf 55%, #7c3aed 100%);
+
+  --ytpp-emerald: #059669;
+  --ytpp-emerald-soft: rgba(5, 150, 105, 0.1);
+  --ytpp-emerald-border: rgba(5, 150, 105, 0.28);
+
+  --ytpp-indigo: #4f46e5;
+  --ytpp-indigo-soft: rgba(79, 70, 229, 0.1);
+  --ytpp-indigo-border: rgba(79, 70, 229, 0.28);
+
+  --ytpp-amber: #d97706;
+  --ytpp-amber-soft: rgba(217, 119, 6, 0.1);
+  --ytpp-amber-border: rgba(217, 119, 6, 0.28);
+
+  --ytpp-danger: #dc2626;
+  --ytpp-danger-soft: rgba(220, 38, 38, 0.1);
+
+  --ytpp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --ytpp-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-surface), 0 0 0 4px var(--ytpp-accent);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] {
+    color-scheme: light;
+
+    --ytpp-bg: #f8fafc;
+    --ytpp-bg-subtle: #f1f5f9;
+    --ytpp-surface: #ffffff;
+    --ytpp-surface-2: #f1f5f9;
+    --ytpp-surface-hover: #e2e8f0;
+
+    --ytpp-border: rgba(15, 23, 42, 0.1);
+    --ytpp-border-strong: rgba(15, 23, 42, 0.2);
+
+    --ytpp-text: #0f172a;
+    --ytpp-text-secondary: #475569;
+    --ytpp-text-muted: #64748b;
+
+    --ytpp-accent: #e11d38;
+    --ytpp-accent-hover: #be123c;
+    --ytpp-accent-soft: rgba(225, 29, 56, 0.1);
+    --ytpp-accent-border: rgba(225, 29, 56, 0.28);
+
+    --ytpp-emerald: #059669;
+    --ytpp-emerald-soft: rgba(5, 150, 105, 0.1);
+    --ytpp-emerald-border: rgba(5, 150, 105, 0.28);
+
+    --ytpp-indigo: #4f46e5;
+    --ytpp-indigo-soft: rgba(79, 70, 229, 0.1);
+    --ytpp-indigo-border: rgba(79, 70, 229, 0.28);
+
+    --ytpp-amber: #d97706;
+    --ytpp-amber-soft: rgba(217, 119, 6, 0.1);
+    --ytpp-amber-border: rgba(217, 119, 6, 0.28);
+
+    --ytpp-danger: #dc2626;
+    --ytpp-danger-soft: rgba(220, 38, 38, 0.1);
+
+    --ytpp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --ytpp-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+    --ytpp-shadow-focus: 0 0 0 2px var(--ytpp-surface), 0 0 0 4px var(--ytpp-accent);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ytpp-bg);
+  color: var(--ytpp-text);
+  font-family: var(--ytpp-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--ytpp-shadow-focus);
+}
+
+.ytpp-mono {
+  font-family: var(--ytpp-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ytpp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ytpp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

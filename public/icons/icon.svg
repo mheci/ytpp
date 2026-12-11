@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="ytpp-obsidian" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191e2e"/>
+      <stop offset="50%" stop-color="#10131e"/>
+      <stop offset="100%" stop-color="#090b12"/>
+    </linearGradient>
+    <linearGradient id="ytpp-prism-main" x1="10%" y1="5%" x2="90%" y2="95%">
+      <stop offset="0%" stop-color="#ff2d46"/>
+      <stop offset="52%" stop-color="#e93588"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="ytpp-prism-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff5e78"/>
+      <stop offset="100%" stop-color="#ff2d46"/>
+    </linearGradient>
+    <linearGradient id="ytpp-prism-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c026d3"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="ytpp-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff2d46" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.60"/>
+    </linearGradient>
+  </defs>
+  <!-- Obsidian squircle -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#ytpp-obsidian)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="url(#ytpp-rim)" stroke-width="2.2"/>
+  <!-- Faceted hexagonal prism -->
+  <polygon points="64,17 105,40.5 105,87.5 64,111 23,87.5 23,40.5" fill="url(#ytpp-prism-main)"/>
+  <!-- Upper-left light facet -->
+  <polygon points="64,17 105,40.5 64,64 23,40.5" fill="url(#ytpp-prism-top)" opacity="0.52"/>
+  <!-- Lower-right violet facet -->
+  <polygon points="105,40.5 105,87.5 64,111 64,64" fill="url(#ytpp-prism-bottom)" opacity="0.55"/>
+  <!-- Crisp luminous play arrow cutout -->
+  <polygon points="49,42 49,86 88,64" fill="#ffffff"/>
+</svg>
