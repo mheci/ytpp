@@ -1,7 +1,18 @@
 {
   "addons": {
     "ytpp-20401696@ytpp.dev": {
-      "updates": []
+      "updates": [
+        {
+          "version": "1.1.0",
+          "update_link": "https://github.com/mheci/ytpp/releases/download/v1.1.0/ytpp-1.1.0.xpi",
+          "update_hash": "sha256:4cd018e89e7a702cce03b3fc39f73657bad37af7a5c395f333984cfe0e12dda5",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "128.0"
+            }
+          }
+        }
+      ]
     }
   }
 }
