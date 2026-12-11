@@ -24,7 +24,7 @@
     "preact": "^10.25.4"
   },
   "devDependencies": {
-    "@types/firefox-webext-browser": "^120.0.4",
+    "@types/firefox-webext-browser": "^143.0.1",
     "@types/node": "^22.13.4",
     "dotenv": "^16.4.7",
     "fake-indexeddb": "^6.0.0",
