@@ -168,34 +168,43 @@ const LOOP_PILL_CSS = `
 :host {
   all: initial;
   position: fixed;
-  bottom: 76px;
-  left: 24px;
+  bottom: 72px;
+  left: 16px;
   z-index: 2147483644;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+:host([data-in-player="true"]) {
+  position: absolute;
+  bottom: 72px;
+  left: 16px;
 }
 .ytpp-loop-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 7px 12px;
-  border-radius: 12px;
-  background: rgba(16, 18, 24, 0.92);
+  border-radius: 10px;
+  background: rgba(17, 19, 25, 0.94);
   color: #f8fafc;
   font-size: 12px;
   font-weight: 500;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
 }
 .ytpp-loop-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  background: rgba(56, 189, 248, 0.22);
-  color: #7dd3fc;
+  background: rgba(255, 45, 70, 0.2);
+  color: #ff6b7d;
 }
 .ytpp-loop-badge.paused {
   background: rgba(148, 163, 184, 0.2);
@@ -215,8 +224,8 @@ const LOOP_PILL_CSS = `
 }
 .ytpp-loop-btn {
   appearance: none;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.07);
   color: #e2e8f0;
   border-radius: 6px;
   padding: 3px 6px;
@@ -227,15 +236,16 @@ const LOOP_PILL_CSS = `
   transition: background 120ms ease, color 120ms ease;
 }
 .ytpp-loop-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
 }
 .ytpp-loop-btn.clear {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
+  background: rgba(255, 45, 70, 0.18);
+  border-color: rgba(255, 45, 70, 0.28);
+  color: #ff8a98;
 }
 .ytpp-loop-btn.clear:hover {
-  background: rgba(239, 68, 68, 0.34);
+  background: #ff2d46;
   color: #ffffff;
 }
 .ytpp-loop-sep {
@@ -255,6 +265,7 @@ export class ABLoopController {
   private pillHost: HTMLDivElement | null = null;
   private progressOverlay: HTMLDivElement | null = null;
   private hooks: ABLoopHooks;
+  private listening = false;
 
   private readonly onTimeUpdate = (): void => {
     if (!this.enabled || !this.video) return;
@@ -302,16 +313,41 @@ export class ABLoopController {
   public start(): void {
     if (typeof window === 'undefined') return;
     this.currentVideoId = extractVideoIdFromUrl(window.location.href);
-    window.addEventListener('keydown', this.onKeyDown, true);
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-    this.attachVideo();
+    this.syncListeners();
+    if (this.enabled) {
+      this.attachVideo();
+    }
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    this.syncListeners();
     if (!enabled) {
+      this.detachVideo();
       this.clear({ silent: true });
+    } else {
+      this.attachVideo();
     }
+  }
+
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    if (this.enabled && !this.listening) {
+      window.addEventListener('keydown', this.onKeyDown, true);
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = true;
+    } else if (!this.enabled && this.listening) {
+      window.removeEventListener('keydown', this.onKeyDown, true);
+      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
+    }
+  }
+
+  private detachVideo(): void {
+    if (!this.video) return;
+    this.video.removeEventListener('timeupdate', this.onTimeUpdate);
+    this.video.removeEventListener('durationchange', this.onDurationChange);
+    this.video = null;
   }
 
   public getState(): ABLoopState {
@@ -415,7 +451,7 @@ export class ABLoopController {
     overlay.style.position = 'absolute';
     overlay.style.inset = '0';
     overlay.style.pointerEvents = 'none';
-    overlay.style.zIndex = '42';
+    overlay.style.zIndex = '35';
 
     // Highlight range between A and B
     if (geom.endPct !== null && geom.widthPct > 0) {
@@ -425,8 +461,9 @@ export class ABLoopController {
       range.style.bottom = '0';
       range.style.left = `${geom.startPct}%`;
       range.style.width = `${geom.widthPct}%`;
+      range.style.pointerEvents = 'none';
       range.style.background = this.state.active
-        ? 'rgba(56, 189, 248, 0.45)'
+        ? 'rgba(255, 45, 70, 0.42)'
         : 'rgba(148, 163, 184, 0.35)';
       overlay.appendChild(range);
     }
@@ -434,12 +471,13 @@ export class ABLoopController {
     // Marker A bracket
     const markerA = createEl('div', { className: 'ytpp-ab-marker-a' });
     markerA.style.position = 'absolute';
-    markerA.style.top = '-4px';
-    markerA.style.bottom = '-4px';
+    markerA.style.top = '-3px';
+    markerA.style.bottom = '-3px';
     markerA.style.left = `${geom.startPct}%`;
     markerA.style.width = '3px';
-    markerA.style.background = '#38bdf8';
+    markerA.style.background = '#ff2d46';
     markerA.style.borderRadius = '2px';
+    markerA.style.pointerEvents = 'none';
     markerA.style.transform = 'translateX(-1.5px)';
     overlay.appendChild(markerA);
 
@@ -447,12 +485,13 @@ export class ABLoopController {
     if (geom.endPct !== null) {
       const markerB = createEl('div', { className: 'ytpp-ab-marker-b' });
       markerB.style.position = 'absolute';
-      markerB.style.top = '-4px';
-      markerB.style.bottom = '-4px';
+      markerB.style.top = '-3px';
+      markerB.style.bottom = '-3px';
       markerB.style.left = `${geom.endPct}%`;
       markerB.style.width = '3px';
-      markerB.style.background = '#38bdf8';
+      markerB.style.background = '#ff2d46';
       markerB.style.borderRadius = '2px';
+      markerB.style.pointerEvents = 'none';
       markerB.style.transform = 'translateX(-1.5px)';
       overlay.appendChild(markerB);
     }
@@ -477,7 +516,18 @@ export class ABLoopController {
       return;
     }
 
-    const { host, shadow } = createShadowOverlay(LOOP_PILL_HOST_ID, LOOP_PILL_CSS);
+    const playerParent = document.getElementById('movie_player') as HTMLElement | null;
+    const { host, shadow } = createShadowOverlay(
+      LOOP_PILL_HOST_ID,
+      LOOP_PILL_CSS,
+      playerParent ?? undefined,
+    );
+    host.style.pointerEvents = 'none';
+    if (playerParent) {
+      host.setAttribute('data-in-player', 'true');
+    } else {
+      host.removeAttribute('data-in-player');
+    }
     this.pillHost = host;
 
     let container = shadow.querySelector<HTMLDivElement>('.ytpp-loop-pill');
@@ -605,15 +655,12 @@ export class ABLoopController {
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('keydown', this.onKeyDown, true);
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
-    if (this.video) {
-      this.video.removeEventListener('timeupdate', this.onTimeUpdate);
-      this.video.removeEventListener('durationchange', this.onDurationChange);
-      this.video = null;
-    }
+    this.detachVideo();
     this.removeProgressMarkers();
     this.removePill();
   }

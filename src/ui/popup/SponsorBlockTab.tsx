@@ -74,7 +74,6 @@ export function SponsorBlockTab({
           label="SponsorBlock Protection"
           description="Skip sponsors, intros, self-promos & fillers privately"
           checked={sb.enabled}
-          tone="emerald"
           onChange={(enabled) => void onUpdateSettings({ sponsorBlock: { enabled } })}
         />
 
@@ -114,7 +113,7 @@ export function SponsorBlockTab({
           <div style={{ marginTop: '8px' }}>
             <button
               type="button"
-              class={`ytpp-btn ytpp-btn-sm ${isWhitelisted ? 'ytpp-btn-emerald' : ''}`}
+              class={`ytpp-btn ytpp-btn-sm ${isWhitelisted ? 'ytpp-btn-primary' : ''}`}
               style={{ width: '100%' }}
               onClick={() => void handleToggleWhitelist()}
             >

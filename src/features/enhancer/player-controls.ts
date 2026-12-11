@@ -6,6 +6,8 @@
  * - Add Timestamp Bookmark
  * - SponsorBlock Submit Segment
  * - Spotlight Command Palette
+ *
+ * Strict zero-footprint when OFF: injects ZERO `<style>` tags and ZERO DOM nodes.
  */
 
 import { createEl, createSvgEl } from './utils';
@@ -36,33 +38,36 @@ const PLAYER_CONTROLS_CSS = `
   align-items: center;
   height: 100%;
   vertical-align: top;
+  flex-shrink: 0;
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 40px;
   height: 100%;
   padding: 0;
   margin: 0;
-  border: none;
+  border: 0;
   background: transparent;
   color: #ffffff;
-  opacity: 0.88;
+  opacity: 0.9;
   cursor: pointer;
-  transition: opacity 120ms ease, transform 120ms ease, color 120ms ease;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  transition: opacity 120ms ease, color 120ms ease;
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn:hover {
   opacity: 1;
-  transform: scale(1.06);
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn[data-active="true"] {
-  color: #38bdf8;
+  color: #ff2d46;
   opacity: 1;
 }
 #${CLUSTER_ID} .ytpp-ctrl-btn svg {
   width: 20px;
   height: 20px;
+  display: block;
   pointer-events: none;
 }
 `;
@@ -130,9 +135,10 @@ export class PlayerControlsController {
   private abLoopBtn: HTMLButtonElement | null = null;
   private abLoopActive = false;
   private retryTimer: number | null = null;
+  private listening = false;
 
   private readonly onNavigate = (): void => {
-    if (this.config.enabled) {
+    if (this.hasActiveButtons()) {
       this.mount();
       this.scheduleRetryMount();
     }
@@ -143,10 +149,21 @@ export class PlayerControlsController {
     this.callbacks = callbacks;
   }
 
+  private hasActiveButtons(): boolean {
+    if (!this.config.enabled) return false;
+    return (
+      this.config.showScreenshot !== false ||
+      this.config.showABLoop !== false ||
+      this.config.showBookmark !== false ||
+      this.config.showSponsorBlock !== false ||
+      this.config.showCommandPalette !== false
+    );
+  }
+
   public start(): void {
     if (typeof window === 'undefined') return;
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-    if (this.config.enabled) {
+    this.syncListeners();
+    if (this.hasActiveButtons()) {
       this.mount();
       this.scheduleRetryMount();
     }
@@ -154,8 +171,11 @@ export class PlayerControlsController {
 
   public updateConfig(next: PlayerControlsConfig): void {
     this.config = { ...next };
-    if (!this.config.enabled) {
+    this.syncListeners();
+    if (!this.hasActiveButtons()) {
+      this.clearRetryTimer();
       this.unmount();
+      this.removeStyles();
       return;
     }
     this.unmount();
@@ -170,7 +190,7 @@ export class PlayerControlsController {
   }
 
   public mount(): boolean {
-    if (typeof document === 'undefined' || !this.config.enabled) return false;
+    if (typeof document === 'undefined' || !this.hasActiveButtons()) return false;
 
     const rightControls = document.querySelector<HTMLElement>('.ytp-right-controls');
     if (!rightControls) return false;
@@ -244,6 +264,11 @@ export class PlayerControlsController {
       );
     }
 
+    if (cluster.children.length === 0) {
+      this.removeStyles();
+      return false;
+    }
+
     rightControls.insertBefore(cluster, rightControls.firstChild);
     this.clusterEl = cluster;
     return true;
@@ -283,16 +308,38 @@ export class PlayerControlsController {
     (document.head ?? document.documentElement).appendChild(style);
   }
 
-  private scheduleRetryMount(): void {
-    if (this.retryTimer !== null) {
-      window.clearTimeout(this.retryTimer);
+  private removeStyles(): void {
+    if (typeof document === 'undefined') return;
+    document.getElementById(STYLE_ID)?.remove();
+  }
+
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    const needed = this.hasActiveButtons();
+    if (needed && !this.listening) {
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
+  }
+
+  private scheduleRetryMount(): void {
+    this.clearRetryTimer();
     this.retryTimer = window.setTimeout(() => {
       this.retryTimer = null;
-      if (this.config.enabled) {
+      if (this.hasActiveButtons()) {
         this.mount();
       }
     }, 900);
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== null) {
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
   }
 
   public unmount(): void {
@@ -307,16 +354,12 @@ export class PlayerControlsController {
   }
 
   public destroy(): void {
-    if (this.retryTimer !== null) {
-      window.clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
-    if (typeof window !== 'undefined') {
+    this.clearRetryTimer();
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
     this.unmount();
-    if (typeof document !== 'undefined') {
-      document.getElementById(STYLE_ID)?.remove();
-    }
+    this.removeStyles();
   }
 }

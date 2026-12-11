@@ -450,6 +450,7 @@ export interface ActiveMediaStreamInfo {
 }
 
 export interface SpeedSettings {
+  enabled: boolean;
   defaultSpeed: number;
   step: number;
   rememberChannelSpeed: boolean;
@@ -478,6 +479,7 @@ export interface ScreenshotSettings {
 }
 
 export interface PlayerControlsSettings {
+  enabled: boolean;
   showScreenshot: boolean;
   showAbLoop: boolean;
   showBookmark: boolean;
@@ -546,6 +548,8 @@ export type UITheme = 'system' | 'dark' | 'light';
 
 export interface YTPPSettings {
   schemaVersion: number;
+  /** Master extension power switch (ready by default; all individual features default OFF). */
+  enabled: boolean;
   uiTheme: UITheme;
   history: HistorySettings;
   sponsorBlock: SponsorBlockSettings;

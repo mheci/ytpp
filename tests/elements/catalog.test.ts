@@ -135,6 +135,7 @@ describe('Element Controller Catalog Integrity', () => {
 
     const compiled = compileElementCss({
       ...createDefaultElementControllerSettings(),
+      enabled: true,
       enabledRuleIds: ['home_auto_dubbed_videos', 'watch_auto_dubbed_badge'],
     });
     expect(compiled).toContain('ytd-rich-item-renderer:has([aria-label*="Auto-dubbed" i])');
@@ -183,6 +184,7 @@ describe('Element Controller Catalog Integrity', () => {
 
     const compiled = compileElementCss({
       ...createDefaultElementControllerSettings(),
+      enabled: true,
       enabledRuleIds: [...expectedIds],
     });
     expect(compiled).toContain('#masthead-container.ytd-app');
@@ -190,8 +192,33 @@ describe('Element Controller Catalog Integrity', () => {
     expect(compiled).toContain('-webkit-line-clamp: unset !important;');
     expect(compiled).toContain('.ytp-gradient-top');
     expect(compiled).toContain('.ytp-doubletap-ui');
-    expect(compiled).toContain('button[aria-label="Ask"]');
+    expect(compiled).toContain('ytd-watch-metadata #actions button[aria-label="Ask"]');
     expect(compiled).toContain('ytd-video-summary-renderer');
+  });
+
+  it('guards against overly broad or layout-breaking selectors across audited rules', () => {
+    const aiAsk = ELEMENT_CATALOG_BY_ID.get('watch_ai_ask_button')!;
+    expect(aiAsk.selectors.every((s) => s.startsWith('ytd-watch-metadata'))).toBe(true);
+    expect(aiAsk.selectors.some((s) => s.includes('[aria-label*="Ask"'))).toBe(false);
+
+    const aiSummaries = ELEMENT_CATALOG_BY_ID.get('watch_ai_summaries_shelf')!;
+    // Must never use substring `*="AI"` which matches unrelated words like "Detail" or "Main"
+    expect(aiSummaries.selectors.some((s) => s.includes('[aria-label*="AI"'))).toBe(false);
+
+    const channelStats = ELEMENT_CATALOG_BY_ID.get('channel_handle_stats')!;
+    expect(
+      channelStats.selectors.some(
+        (s) => s.includes('yt-content-metadata-view-model') && !s.includes('yt-page-header-view-model'),
+      ),
+    ).toBe(false);
+
+    const createBtn = ELEMENT_CATALOG_BY_ID.get('header_create_button')!;
+    expect(createBtn.selectors.some((s) => s.includes(':first-of-type'))).toBe(false);
+
+    const watchSidebar = ELEMENT_CATALOG_BY_ID.get('watch_sidebar_entire')!;
+    expect(watchSidebar.companionRules?.some((r) => r.declaration.includes('padding-right: 0'))).toBe(
+      true,
+    );
   });
 });
 

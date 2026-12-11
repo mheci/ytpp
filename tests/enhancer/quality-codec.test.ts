@@ -253,14 +253,14 @@ describe('Quality selection ladder, paygated filter, fallback strategy & channel
     };
     expect(parseBridgeConfig(serializeBridgeConfig(cfg))).toEqual(cfg);
 
-    // Backward-compatible v1.1 config without playbackGuards hydrates defaults
+    // Backward-compatible v1.1 config without playbackGuards hydrates v2.0.0 safe OFF defaults
     const legacyV11 = { ...cfg };
     delete legacyV11.playbackGuards;
     expect(parseBridgeConfig(JSON.stringify(legacyV11))?.playbackGuards).toEqual({
-      disableStableVolume: true,
-      disableAmbientMode: true,
-      disableVoiceBoost: true,
-      blockAutoDubbed: true,
+      disableStableVolume: false,
+      disableAmbientMode: false,
+      disableVoiceBoost: false,
+      blockAutoDubbed: false,
       showGuardToast: true,
     });
 

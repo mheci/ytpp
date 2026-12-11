@@ -59,28 +59,36 @@ const BOOKMARK_CSS = `
   all: initial;
   position: fixed;
   top: 72px;
-  right: 24px;
+  right: 16px;
   z-index: 2147483645;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+:host([data-in-player="true"]) {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
 .ytpp-bm-card {
-  width: 340px;
-  border-radius: 14px;
+  width: min(340px, calc(100vw - 32px));
+  border-radius: 10px;
   padding: 14px;
-  background: var(--ytpp-bg, rgba(18, 20, 26, 0.96));
+  background: var(--ytpp-bg, rgba(17, 19, 25, 0.96));
   color: var(--ytpp-fg, #f8fafc);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--ytpp-border, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
   backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  pointer-events: auto;
 }
 .ytpp-bm-card[data-theme="light"] {
   --ytpp-bg: rgba(255, 255, 255, 0.97);
   --ytpp-fg: #0f172a;
   --ytpp-muted: #64748b;
-  --ytpp-border: rgba(15, 23, 42, 0.14);
-  --ytpp-input-bg: #f1f5f9;
+  --ytpp-border: rgba(15, 23, 42, 0.12);
+  --ytpp-input-bg: #eef0f4;
 }
 .ytpp-bm-header {
   display: flex;
@@ -98,15 +106,15 @@ const BOOKMARK_CSS = `
 .ytpp-bm-time-badge {
   padding: 2px 7px;
   border-radius: 6px;
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background: rgba(255, 45, 70, 0.2);
+  color: #ff6b7d;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 .ytpp-bm-card[data-theme="light"] .ytpp-bm-time-badge {
-  background: rgba(220, 38, 38, 0.12);
-  color: #dc2626;
+  background: rgba(255, 45, 70, 0.12);
+  color: #e11d48;
 }
 .ytpp-bm-video-title {
   font-size: 12px;
@@ -118,18 +126,18 @@ const BOOKMARK_CSS = `
 .ytpp-bm-input {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 9px;
-  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.15));
+  border-radius: 8px;
+  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.12));
   background: var(--ytpp-input-bg, rgba(255, 255, 255, 0.06));
   color: var(--ytpp-fg, #f8fafc);
   font: inherit;
   font-size: 13px;
-  padding: 9px 11px;
+  padding: 8px 10px;
   outline: none;
 }
 .ytpp-bm-input:focus {
-  border-color: #ef4444;
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+  border-color: #ff2d46;
+  box-shadow: 0 0 0 2px rgba(255, 45, 70, 0.25);
 }
 .ytpp-bm-actions {
   display: flex;
@@ -162,11 +170,11 @@ const BOOKMARK_CSS = `
   background: rgba(148, 163, 184, 0.14);
 }
 .ytpp-bm-btn.save {
-  background: #ef4444;
+  background: #ff2d46;
   color: #ffffff;
 }
 .ytpp-bm-btn.save:hover {
-  background: #dc2626;
+  background: #e11d38;
 }
 .ytpp-bm-close {
   appearance: none;
@@ -189,6 +197,7 @@ export class BookmarksPopoverController {
   private enabled = true;
   private host: HTMLDivElement | null = null;
   private isOpen = false;
+  private listening = false;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.enabled) return;
@@ -211,14 +220,25 @@ export class BookmarksPopoverController {
   }
 
   public start(): void {
-    if (typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, true);
+    this.syncListener();
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    this.syncListener();
     if (!enabled) {
       this.close();
+    }
+  }
+
+  private syncListener(): void {
+    if (typeof window === 'undefined') return;
+    if (this.enabled && !this.listening) {
+      window.addEventListener('keydown', this.onKeyDown, true);
+      this.listening = true;
+    } else if (!this.enabled && this.listening) {
+      window.removeEventListener('keydown', this.onKeyDown, true);
+      this.listening = false;
     }
   }
 
@@ -237,7 +257,18 @@ export class BookmarksPopoverController {
     const channelName = extractCurrentChannelName();
     const theme = isYouTubeDarkTheme() ? 'dark' : 'light';
 
-    const { host, shadow } = createShadowOverlay(BOOKMARK_HOST_ID, BOOKMARK_CSS);
+    const playerParent = document.getElementById('movie_player') as HTMLElement | null;
+    const { host, shadow } = createShadowOverlay(
+      BOOKMARK_HOST_ID,
+      BOOKMARK_CSS,
+      playerParent ?? undefined,
+    );
+    host.style.pointerEvents = 'none';
+    if (playerParent) {
+      host.setAttribute('data-in-player', 'true');
+    } else {
+      host.removeAttribute('data-in-player');
+    }
     this.host = host;
     this.isOpen = true;
 
@@ -357,8 +388,9 @@ export class BookmarksPopoverController {
 
   public destroy(): void {
     this.close();
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('keydown', this.onKeyDown, true);
+      this.listening = false;
     }
   }
 }

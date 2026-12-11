@@ -62,7 +62,7 @@ export function getExtensionVersion(): string {
   } catch {
     // Ignore
   }
-  return '1.2.0';
+  return '2.0.0';
 }
 
 export async function fetchSettings(): Promise<YTPPSettings> {
@@ -290,8 +290,41 @@ export function formatPageTypeLabel(pageType: PageType | 'not_youtube'): string 
     case 'other':
       return 'YouTube';
     case 'not_youtube':
-      return 'Not on YouTube';
+      return 'Idle';
   }
+}
+
+export function areAllFeaturesOff(settings: YTPPSettings): boolean {
+  const e = settings.enhancer;
+  const g = e.playbackGuards;
+  return !(
+    settings.history.enabled ||
+    settings.sponsorBlock.enabled ||
+    settings.elements.enabled ||
+    settings.feedFilters.enabled ||
+    e.quality.enabled ||
+    e.codec.enabled ||
+    e.ryd.enabled ||
+    e.wheelControls.enabled ||
+    e.linkCleaner.enabled ||
+    e.speed.enabled ||
+    e.playerControls.enabled ||
+    g.disableStableVolume ||
+    g.disableAmbientMode ||
+    g.disableVoiceBoost ||
+    g.blockAutoDubbed ||
+    e.redirectShortsToWatch ||
+    e.autoTheaterMode ||
+    e.disableAutoplay ||
+    e.singleActiveVideoTab ||
+    e.showRemainingTime ||
+    e.commandPaletteEnabled ||
+    e.keyboardShortcutsEnabled ||
+    e.abLoopEnabled ||
+    e.bookmarksEnabled ||
+    e.declickbait.normalizeTitles ||
+    e.declickbait.replaceThumbnails
+  );
 }
 
 export function cycleTheme(current: UITheme): UITheme {

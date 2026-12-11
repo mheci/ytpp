@@ -13,12 +13,27 @@ import type { PlaybackGuardsSettings } from '@shared/types';
 export type { PlaybackGuardsSettings };
 
 export const DEFAULT_PLAYBACK_GUARDS_LOCAL: PlaybackGuardsSettings = {
-  disableStableVolume: true,
-  disableAmbientMode: true,
-  disableVoiceBoost: true,
-  blockAutoDubbed: true,
+  disableStableVolume: false,
+  disableAmbientMode: false,
+  disableVoiceBoost: false,
+  blockAutoDubbed: false,
   showGuardToast: true,
 };
+
+/**
+ * Returns true if at least one of the 4 playback guards is enabled.
+ */
+export function hasAnyPlaybackGuardEnabled(
+  guards: PlaybackGuardsSettings | null | undefined,
+): boolean {
+  if (!guards) return false;
+  return Boolean(
+    guards.disableStableVolume ||
+      guards.disableAmbientMode ||
+      guards.disableVoiceBoost ||
+      guards.blockAutoDubbed,
+  );
+}
 
 export const YTPP_GUARD_EVENT = 'ytpp:guard-event';
 export const YTPP_AMBIENT_STYLE_ID = 'ytpp-ambient-guard';

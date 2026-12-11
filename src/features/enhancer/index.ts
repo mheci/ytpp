@@ -107,7 +107,7 @@ export class EnhancerSuite {
 
     this.speed = new SpeedController(
       {
-        enabled: true,
+        enabled: this.settings.speed.enabled,
         defaultSpeed: this.settings.speed.defaultSpeed,
         speedStep: this.settings.speed.step,
         rememberPerChannel: this.settings.speed.rememberChannelSpeed,
@@ -193,6 +193,7 @@ export class EnhancerSuite {
       autoResumeOnTabShow: this.settings.playbackQol.autoResumeOnTabShow,
       enableFrameStepper: this.settings.playbackQol.enableFrameStepper,
       instantReplaySec: this.settings.playbackQol.instantReplaySec,
+      shortcutsEnabled: this.settings.keyboardShortcutsEnabled,
     });
 
     this.navigation = new NavigationController(
@@ -313,7 +314,7 @@ export class EnhancerSuite {
     this.settings = this.cloneSettings(next);
 
     this.speed.updateConfig({
-      enabled: true,
+      enabled: this.settings.speed.enabled,
       defaultSpeed: this.settings.speed.defaultSpeed,
       speedStep: this.settings.speed.step,
       rememberPerChannel: this.settings.speed.rememberChannelSpeed,
@@ -348,6 +349,7 @@ export class EnhancerSuite {
       autoResumeOnTabShow: this.settings.playbackQol.autoResumeOnTabShow,
       enableFrameStepper: this.settings.playbackQol.enableFrameStepper,
       instantReplaySec: this.settings.playbackQol.instantReplaySec,
+      shortcutsEnabled: this.settings.keyboardShortcutsEnabled,
     });
 
     this.navigation.updateConfig({
@@ -1165,6 +1167,7 @@ export class EnhancerSuite {
   }
 
   private hasAnyPlayerControlEnabled(controls: EnhancerSettings['playerControls']): boolean {
+    if (!controls.enabled) return false;
     return (
       controls.showScreenshot ||
       (controls.showAbLoop && this.settings.abLoopEnabled) ||

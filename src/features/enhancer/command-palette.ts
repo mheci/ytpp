@@ -171,22 +171,25 @@ const PALETTE_CSS = `
   max-height: min(520px, 74vh);
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
+  border-radius: 12px;
   overflow: hidden;
-  background: #14161d;
+  background: #111319;
   color: #f8fafc;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.64);
+  font-variant-numeric: tabular-nums;
 }
 .ytpp-cp-modal[data-theme="light"] {
   background: #ffffff;
   color: #0f172a;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.12);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
 }
 .ytpp-cp-search-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 13px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .ytpp-cp-modal[data-theme="light"] .ytpp-cp-search-bar {
@@ -198,7 +201,7 @@ const PALETTE_CSS = `
   letter-spacing: 0.06em;
   padding: 3px 7px;
   border-radius: 6px;
-  background: #ef4444;
+  background: #ff2d46;
   color: #ffffff;
   flex-shrink: 0;
 }
@@ -238,10 +241,10 @@ const PALETTE_CSS = `
   transition: background 90ms ease;
 }
 .ytpp-cp-item[aria-selected="true"] {
-  background: rgba(239, 68, 68, 0.18);
+  background: rgba(255, 45, 70, 0.16);
 }
 .ytpp-cp-modal[data-theme="light"] .ytpp-cp-item[aria-selected="true"] {
-  background: rgba(239, 68, 68, 0.12);
+  background: rgba(255, 45, 70, 0.1);
 }
 .ytpp-cp-item-main {
   display: flex;
@@ -282,8 +285,8 @@ const PALETTE_CSS = `
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 5px;
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
+  background: rgba(255, 45, 70, 0.18);
+  color: #ff6b7d;
 }
 .ytpp-cp-kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -323,6 +326,7 @@ export class CommandPaletteController {
   private getCommands: () => PaletteCommand[];
   private enabled = true;
   private isOpen = false;
+  private listening = false;
   private host: HTMLDivElement | null = null;
   private listEl: HTMLDivElement | null = null;
   private inputEl: HTMLInputElement | null = null;
@@ -360,13 +364,24 @@ export class CommandPaletteController {
   }
 
   public start(): void {
-    if (typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onGlobalKeyDown, true);
+    this.syncListener();
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    this.syncListener();
     if (!enabled) this.close();
+  }
+
+  private syncListener(): void {
+    if (typeof window === 'undefined') return;
+    if (this.enabled && !this.listening) {
+      window.addEventListener('keydown', this.onGlobalKeyDown, true);
+      this.listening = true;
+    } else if (!this.enabled && this.listening) {
+      window.removeEventListener('keydown', this.onGlobalKeyDown, true);
+      this.listening = false;
+    }
   }
 
   public toggle(): void {
@@ -577,8 +592,9 @@ export class CommandPaletteController {
 
   public destroy(): void {
     this.close();
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('keydown', this.onGlobalKeyDown, true);
+      this.listening = false;
     }
   }
 }

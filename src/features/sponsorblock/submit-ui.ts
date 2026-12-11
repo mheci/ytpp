@@ -19,19 +19,21 @@ import type {
 const SUBMIT_DRAWER_STYLES = `
 :host {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 16px;
+  bottom: 72px;
   z-index: 2147483000;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .ytpp-sb-drawer {
+  pointer-events: auto;
   width: min(360px, calc(100vw - 32px));
-  background: rgba(15, 16, 22, 0.96);
+  background: rgba(17, 19, 25, 0.96);
   backdrop-filter: blur(16px);
   color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   padding: 16px;
   display: flex;
@@ -119,13 +121,13 @@ const SUBMIT_DRAWER_STYLES = `
 .ytpp-sb-input:focus,
 .ytpp-sb-select:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: #ff2d46;
 }
 
 .ytpp-sb-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
   color: #f8fafc;
   border-radius: 8px;
   padding: 7px 10px;
@@ -137,7 +139,7 @@ const SUBMIT_DRAWER_STYLES = `
 }
 
 .ytpp-sb-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .ytpp-sb-btn:disabled {
@@ -146,13 +148,14 @@ const SUBMIT_DRAWER_STYLES = `
 }
 
 .ytpp-sb-btn--primary {
-  background: #2563eb;
-  border-color: #3b82f6;
+  background: #ff2d46;
+  border-color: #ff2d46;
   color: #ffffff;
 }
 
 .ytpp-sb-btn--primary:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #e11d38;
+  border-color: #e11d38;
 }
 
 .ytpp-sb-footer {
@@ -261,6 +264,7 @@ export class SponsorBlockSubmitUI {
       {
         className: 'ytpp-sb-submit-host',
         attrs: { 'data-ytpp-sb-submit': 'true' },
+        styles: { pointerEvents: 'none' },
       },
       [],
       this.doc,

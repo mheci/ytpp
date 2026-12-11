@@ -75,13 +75,23 @@ describe('ProgressBarRenderer (Shadow DOM)', () => {
     expect(resolveProgressBarTarget(player)).toBe(chapters);
   });
 
-  it('renders color-coded bars, POI markers, and hover tooltips inside Shadow DOM', () => {
+  it('renders color-coded bars, POI markers, non-blocking pointer-events, and passive hover tooltips inside Shadow DOM', () => {
     const progressList = document.createElement('div');
     progressList.className = 'ytp-progress-list';
+    vi.spyOn(progressList, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 5,
+      width: 1000,
+      height: 5,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
     document.body.appendChild(progressList);
 
-    const onSegmentClick = vi.fn();
-    const renderer = new ProgressBarRenderer({ onSegmentClick });
+    const renderer = new ProgressBarRenderer();
     expect(renderer.mount(progressList)).toBe(true);
 
     const sponsor = makeSegment({ UUID: 'bar_sponsor_1', segment: [30, 75], category: 'sponsor' });
@@ -100,26 +110,34 @@ describe('ProgressBarRenderer (Shadow DOM)', () => {
 
     renderer.render([sponsor, muteSeg, poi], 300, createDefaultSponsorBlockSettings());
 
+    const host = renderer.getHostElement();
+    expect(host?.style.pointerEvents).toBe('none');
+
     const shadow = renderer.getShadowRoot();
     expect(shadow).not.toBeNull();
+
+    // Verify strict non-blocking pointer-events & flush geometry below YouTube's scrubber handle
+    const styleText = shadow?.querySelector('style')?.textContent ?? '';
+    expect(styleText).toContain('pointer-events: none !important');
+    expect(styleText).toContain('height: 100%');
+    expect(styleText).toContain('border-radius: 0');
+    expect(styleText).toContain('z-index: 34');
 
     const bars = shadow?.querySelectorAll('.ytpp-sb-segment');
     const pois = shadow?.querySelectorAll('.ytpp-sb-poi');
     expect(bars?.length).toBe(2);
     expect(pois?.length).toBe(1);
 
-    // Hover shows tooltip with category & formatted time range
-    const firstBar = bars?.[0] as HTMLElement;
-    firstBar.dispatchEvent(new MouseEvent('mouseenter'));
+    // Passive mousemove over progress bar (at 15% = 45s, inside 30..75s) shows tooltip without blocking YouTube
+    progressList.dispatchEvent(new MouseEvent('mousemove', { clientX: 150 }));
     const tooltip = shadow?.querySelector('.ytpp-sb-tooltip');
     expect(tooltip?.classList.contains('ytpp-sb-tooltip--visible')).toBe(true);
     expect(tooltip?.textContent).toContain('Sponsor');
     expect(tooltip?.textContent).toContain('0:30');
     expect(tooltip?.textContent).toContain('1:15');
 
-    // Click triggers callback
-    firstBar.click();
-    expect(onSegmentClick).toHaveBeenCalledWith(sponsor);
+    progressList.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(tooltip?.classList.contains('ytpp-sb-tooltip--visible')).toBe(false);
 
     renderer.unmount();
     expect(progressList.querySelector('[data-ytpp-sb-progress]')).toBeNull();
@@ -413,10 +431,13 @@ describe('SponsorBlockController', () => {
       playerRoot: player,
     });
 
-    // Disabled on load -> no fetch yet
+    // Strict zero-footprint while disabled: 0 fetches, 0 Shadow DOM hosts, 0 timers
     expect(getSegments).not.toHaveBeenCalled();
+    expect(player.querySelector('[data-ytpp-sb-overlay]')).toBeNull();
+    expect(player.querySelector('[data-ytpp-sb-progress]')).toBeNull();
+    expect(controller.engine.isPolling()).toBe(false);
 
-    // Toggling enabled: true on the already-open video fetches segments and renders progress bar
+    // Toggling enabled: true on the already-open video mounts overlays, fetches segments, and renders progress bar
     controller.updateSettings({ ...disabledSettings, enabled: true });
     await vi.waitFor(() => {
       expect(getSegments).toHaveBeenCalledTimes(1);
@@ -425,6 +446,13 @@ describe('SponsorBlockController', () => {
     expect(
       controller.progressBar.getShadowRoot()?.querySelectorAll('.ytpp-sb-segment').length,
     ).toBe(1);
+    expect(controller.overlay.getHostElement()?.style.pointerEvents).toBe('none');
+
+    // Toggling enabled: false live removes all injected Shadow DOM hosts cleanly
+    controller.updateSettings({ ...disabledSettings, enabled: false });
+    expect(player.querySelector('[data-ytpp-sb-overlay]')).toBeNull();
+    expect(player.querySelector('[data-ytpp-sb-progress]')).toBeNull();
+    expect(controller.engine.isPolling()).toBe(false);
 
     controller.destroy();
   });

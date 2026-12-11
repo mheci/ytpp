@@ -136,6 +136,7 @@ export class LinkCleanerController {
   private config: LinkCleanerConfig;
   private observer: MutationObserver | null = null;
   private rafId: number | null = null;
+  private listening = false;
 
   private readonly onClick = (event: MouseEvent): void => {
     if (!this.config.enabled) return;
@@ -170,15 +171,31 @@ export class LinkCleanerController {
     this.config = { ...config };
   }
 
-  public start(): void {
+  private syncListeners(): void {
     if (typeof document === 'undefined') return;
-    document.addEventListener('click', this.onClick, true);
-    document.addEventListener('copy', this.onCopy, true);
+    const needed =
+      this.config.enabled &&
+      (this.config.unwrapRedirects ||
+        this.config.stripTrackingParams ||
+        this.config.cleanClipboardCopy);
+    if (needed && !this.listening) {
+      document.addEventListener('click', this.onClick, true);
+      document.addEventListener('copy', this.onCopy, true);
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      document.removeEventListener('click', this.onClick, true);
+      document.removeEventListener('copy', this.onCopy, true);
+      this.listening = false;
+    }
+  }
+
+  public start(): void {
     this.updateConfig(this.config);
   }
 
   public updateConfig(next: LinkCleanerConfig): void {
     this.config = { ...next };
+    this.syncListeners();
     const shouldScan =
       this.config.enabled && (this.config.unwrapRedirects || this.config.stripTrackingParams);
     if (shouldScan) {
@@ -260,9 +277,10 @@ export class LinkCleanerController {
 
   public destroy(): void {
     this.stopObserver();
-    if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined' && this.listening) {
       document.removeEventListener('click', this.onClick, true);
       document.removeEventListener('copy', this.onCopy, true);
+      this.listening = false;
     }
   }
 }

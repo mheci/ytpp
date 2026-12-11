@@ -68,6 +68,7 @@ export function ElementsTab({
     else next.delete(ruleId);
     await onUpdateSettings({
       elements: {
+        enabled: enabled ? true : settings.elements.enabled,
         activePresetId: 'custom',
         enabledRuleIds: Array.from(next),
       },
@@ -213,7 +214,7 @@ export function ElementsTab({
                   <div class="ytpp-rule-name">
                     <span>{rule.name}</span>
                     {isPageScoped ? (
-                      <span class="ytpp-badge ytpp-badge-indigo" style={{ padding: '0 5px', fontSize: '9.5px' }}>
+                      <span class="ytpp-badge ytpp-badge-accent" style={{ padding: '0 5px', fontSize: '9.5px' }}>
                         Page
                       </span>
                     ) : null}

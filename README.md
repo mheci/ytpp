@@ -7,7 +7,7 @@
     <img src="https://github.com/mheci/ytpp/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
   </a>
   <a href="https://github.com/mheci/ytpp/releases">
-    <img src="https://img.shields.io/badge/version-1.2.0-a855f7?style=flat" alt="Version 1.2.0" />
+    <img src="https://img.shields.io/badge/version-2.0.0-a855f7?style=flat" alt="Version 2.0.0" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-10b981?style=flat" alt="MIT License" />
@@ -17,6 +17,8 @@
 </p>
 
 **YTPP — Prism for YouTube** is a privacy-first, Firefox-native Manifest V3 WebExtension that transforms YouTube into a fast, distraction-free, high-signal viewing and research workspace.
+
+> **v2.0.0 Zero-Footprint Philosophy**: Every feature module starts **strictly OFF by default** (`0` injected `<style>` tags, `0` DOM mutations, `0` background API calls). Enable only the exact controls you want from the Popup or full-page **Obsidian Precision** Dashboard.
 
 ---
 

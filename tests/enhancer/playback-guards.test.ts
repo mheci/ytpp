@@ -26,6 +26,14 @@ import {
 import { QualityCodecController } from '../../src/features/enhancer/quality-codec';
 import { DEFAULT_CODEC_LOCK_SETTINGS, DEFAULT_QUALITY_LOCK_SETTINGS } from '@shared/defaults';
 
+const ALL_GUARDS_ON = {
+  disableStableVolume: true,
+  disableAmbientMode: true,
+  disableVoiceBoost: true,
+  blockAutoDubbed: true,
+  showGuardToast: true,
+};
+
 describe('Playback Guards pure audio track extraction & classification', () => {
   it('extracts Closure-minified nested track metadata safely (cycle-safe, depth <= 2)', () => {
     const closureTrack: Record<string, unknown> = {
@@ -105,7 +113,7 @@ describe('Playback Guards pure audio track extraction & classification', () => {
     const map = new Map<string, string>();
     const storage = { setItem: (k: string, v: string) => map.set(k, v) };
 
-    const written = applyYtPlayerStorageGuards(storage, DEFAULT_PLAYBACK_GUARDS_LOCAL, 1_700_000_000_000);
+    const written = applyYtPlayerStorageGuards(storage, ALL_GUARDS_ON, 1_700_000_000_000);
     expect(written).toContain(YT_GUARD_STORAGE_KEYS.stableVolume);
     expect(written).toContain(YT_GUARD_STORAGE_KEYS.ambientMode);
     expect(written).toContain(YT_GUARD_STORAGE_KEYS.voiceBoost);
@@ -120,11 +128,18 @@ describe('Playback Guards pure audio track extraction & classification', () => {
     expect(matchesGuardMenuItem('Voice boost', 'voiceBoost')).toBe(true);
     expect(matchesGuardMenuItem('Playback speed', 'stableVolume')).toBe(false);
 
-    expect(parsePlaybackGuardsSettings({ disableAmbientMode: false })).toEqual({
-      disableStableVolume: true,
+    expect(parsePlaybackGuardsSettings({ disableAmbientMode: true })).toEqual({
+      disableStableVolume: false,
+      disableAmbientMode: true,
+      disableVoiceBoost: false,
+      blockAutoDubbed: false,
+      showGuardToast: true,
+    });
+    expect(DEFAULT_PLAYBACK_GUARDS_LOCAL).toEqual({
+      disableStableVolume: false,
       disableAmbientMode: false,
-      disableVoiceBoost: true,
-      blockAutoDubbed: true,
+      disableVoiceBoost: false,
+      blockAutoDubbed: false,
       showGuardToast: true,
     });
   });
@@ -196,7 +211,7 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
       version: 1,
       quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS },
       codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
-      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_LOCAL },
+      playbackGuards: { ...ALL_GUARDS_ON },
       resolvedTargetQuality: 'auto',
     };
     window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serializeBridgeConfig(cfg));
@@ -211,7 +226,7 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
     const isoCtrl = new QualityCodecController({
       quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS },
       codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
-      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_LOCAL },
+      playbackGuards: { ...ALL_GUARDS_ON },
     });
     isoCtrl.start();
 
@@ -273,7 +288,7 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
     isoCtrl.updateConfig({
       quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS },
       codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
-      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_LOCAL, disableAmbientMode: false },
+      playbackGuards: { ...ALL_GUARDS_ON, disableAmbientMode: false },
     });
     expect(document.getElementById(YTPP_AMBIENT_STYLE_ID)).toBeNull();
 
@@ -328,7 +343,7 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
       version: 1,
       quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS },
       codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
-      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_LOCAL },
+      playbackGuards: { ...ALL_GUARDS_ON },
       resolvedTargetQuality: 'auto',
     };
     window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serializeBridgeConfig(cfg));
@@ -358,6 +373,22 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
     // 5. audioIsOriginal detected & setAudioTrackById fallback invoked
     expect(setAudioTrackById).toHaveBeenCalledWith('en.orig');
     expect(currentTrack).toBe(origTrack);
+
+    bridge.destroy();
+  });
+
+  it('stays completely dormant (0 style tags, 0 localStorage writes, 0 player calls) when no bridge config or all guards OFF', () => {
+    const setDrcUserPreference = vi.fn();
+    const player = document.createElement('div') as unknown as YouTubeMoviePlayerLike;
+    player.id = 'movie_player';
+    player.setDrcUserPreference = setDrcUserPreference;
+    document.body.appendChild(player);
+
+    const bridge = initMainWorldQualityCodecBridge({ forceReinit: true });
+
+    expect(document.getElementById(YTPP_AMBIENT_STYLE_ID)).toBeNull();
+    expect(store.size).toBe(0);
+    expect(setDrcUserPreference).not.toHaveBeenCalled();
 
     bridge.destroy();
   });

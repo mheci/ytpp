@@ -17,6 +17,7 @@ import {
   YTPP_QC_CONFIG_EVENT,
   YTPP_QC_MEDIA_INFO_EVENT,
   YTPP_QC_QUERY_MEDIA_EVENT,
+  hasAnyBridgeFeatureEnabled,
   parsePlayerMediaInfo,
   resolveTargetQualityForChannel,
   serializeBridgeConfig,
@@ -42,6 +43,8 @@ export class QualityCodecController {
   private channelRetryTimer: number | null = null;
   private requestCounter = 0;
   private destroyed = false;
+  private listening = false;
+  private hasSyncedActiveConfig = false;
   private pendingQueryCleanups = new Set<() => void>();
 
   private readonly onNavigate = (): void => {
@@ -77,16 +80,35 @@ export class QualityCodecController {
       : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
   }
 
+  private isAnyFeatureActive(): boolean {
+    return hasAnyBridgeFeatureEnabled(this.quality, this.codec, this.playbackGuards);
+  }
+
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    const needed = this.isAnyFeatureActive();
+    if (needed && !this.listening) {
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      window.addEventListener('yt-page-data-updated', this.onNavigate);
+      window.addEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      window.removeEventListener('yt-page-data-updated', this.onNavigate);
+      window.removeEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+      this.listening = false;
+    }
+  }
+
   public start(): void {
     if (typeof window === 'undefined') return;
     this.destroyed = false;
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-    window.addEventListener('yt-page-data-updated', this.onNavigate);
-    window.addEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
-
+    this.syncListeners();
     this.syncToMainWorld();
-    this.scheduleChannelResync();
-    void this.queryMediaInfo(250);
+    if (this.isAnyFeatureActive()) {
+      this.scheduleChannelResync();
+      void this.queryMediaInfo(250);
+    }
   }
 
   public getQualitySettings(): QualityLockSettings {
@@ -112,15 +134,38 @@ export class QualityCodecController {
     if (next.playbackGuards) {
       this.playbackGuards = { ...next.playbackGuards };
     }
+    this.syncListeners();
     this.syncToMainWorld();
+    if (!this.isAnyFeatureActive() && this.channelRetryTimer !== null) {
+      window.clearTimeout(this.channelRetryTimer);
+      this.channelRetryTimer = null;
+    }
   }
 
   /**
    * Write validated bridge config to `localStorage` and dispatch live `ytpp:qc-config`
    * event using a primitive JSON string (100% Firefox Xray-vision safe).
+   * When all bridge features are OFF, removes any stale `localStorage` key and avoids writing.
    */
   public syncToMainWorld(): void {
     if (typeof window === 'undefined') return;
+
+    const active = this.isAnyFeatureActive();
+    if (!active) {
+      try {
+        if (window.localStorage?.getItem(YTPP_BRIDGE_STORAGE_KEY) !== null) {
+          window.localStorage.removeItem(YTPP_BRIDGE_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore storage exceptions
+      }
+      if (!this.hasSyncedActiveConfig) {
+        return;
+      }
+      this.hasSyncedActiveConfig = false;
+    } else {
+      this.hasSyncedActiveConfig = true;
+    }
 
     const channelId = extractCurrentChannelId();
     const resolvedTargetQuality = resolveTargetQualityForChannel(this.quality, channelId);
@@ -134,10 +179,12 @@ export class QualityCodecController {
     };
 
     const serialized = serializeBridgeConfig(bridgeConfig);
-    try {
-      window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serialized);
-    } catch {
-      // Ignore storage quota or private-browsing exceptions
+    if (active) {
+      try {
+        window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serialized);
+      } catch {
+        // Ignore storage quota or private-browsing exceptions
+      }
     }
 
     try {
@@ -256,10 +303,11 @@ export class QualityCodecController {
       window.clearTimeout(this.channelRetryTimer);
       this.channelRetryTimer = null;
     }
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
       window.removeEventListener('yt-page-data-updated', this.onNavigate);
       window.removeEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+      this.listening = false;
     }
   }
 }

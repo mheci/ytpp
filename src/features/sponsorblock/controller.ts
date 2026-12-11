@@ -104,6 +104,7 @@ export function createDirectTransport(
 /**
  * High-level content-script orchestrator combining SponsorBlockEngine,
  * ProgressBarRenderer, SponsorBlockOverlay, and SponsorBlockSubmitUI.
+ * Maintains strict zero-footprint (0 DOM nodes, 0 styles, 0 timers, 0 API fetches) when disabled.
  */
 export class SponsorBlockController {
   private readonly doc: Document;
@@ -117,9 +118,11 @@ export class SponsorBlockController {
 
   private settings: SponsorBlockSettings;
   private currentVideo: HTMLVideoElement | null = null;
+  private videoListenersAttached = false;
   private currentVideoId = '';
   private currentPlayerRoot: HTMLElement | null = null;
   private currentTitleAnchor: HTMLElement | null = null;
+  private currentChannel: SponsorBlockChannelRef | null = null;
   private activeFetchController: AbortController | null = null;
   private readonly boundOnDurationChange: () => void;
 
@@ -131,11 +134,6 @@ export class SponsorBlockController {
 
     this.progressBar = new ProgressBarRenderer({
       doc: this.doc,
-      onSegmentClick: (segment) => {
-        if (this.currentVideo) {
-          this.currentVideo.currentTime = segment.segment[0];
-        }
-      },
     });
 
     this.overlay = new SponsorBlockOverlay({
@@ -217,12 +215,12 @@ export class SponsorBlockController {
     this.overlay.updateSettings(settings);
 
     if (!settings.enabled) {
-      this.abortInFlightFetch();
-      this.progressBar.clear();
+      this.teardownActiveRuntime();
       return;
     }
 
-    if (!wasEnabled && this.currentVideoId) {
+    if (!wasEnabled && this.currentVideoId && this.currentVideo && this.currentPlayerRoot) {
+      this.activateRuntime();
       void this.refreshSegments(false);
       return;
     }
@@ -231,7 +229,10 @@ export class SponsorBlockController {
   }
 
   setChannel(channel: SponsorBlockChannelRef | null): void {
-    this.engine.setChannel(channel);
+    this.currentChannel = channel;
+    if (this.settings.enabled) {
+      this.engine.setChannel(channel);
+    }
   }
 
   async loadVideo(params: {
@@ -242,37 +243,25 @@ export class SponsorBlockController {
     readonly titleAnchor?: HTMLElement | null;
   }): Promise<void> {
     this.abortInFlightFetch();
-
-    if (this.currentVideo && this.currentVideo !== params.video) {
-      this.currentVideo.removeEventListener('durationchange', this.boundOnDurationChange);
-      this.currentVideo.removeEventListener('loadedmetadata', this.boundOnDurationChange);
-    }
+    this.detachVideoListeners();
 
     this.currentVideoId = params.videoId;
     this.currentVideo = params.video;
     this.currentPlayerRoot = params.playerRoot;
     this.currentTitleAnchor = params.titleAnchor ?? null;
-
-    params.video.addEventListener('durationchange', this.boundOnDurationChange);
-    params.video.addEventListener('loadedmetadata', this.boundOnDurationChange);
-
-    this.engine.attach(params.video);
-    this.engine.setVideoSegments(params.videoId, [], params.channel ?? null);
-
-    this.overlay.mount(params.playerRoot);
-    this.overlay.updateSettings(this.settings);
-    this.progressBar.mount(params.playerRoot);
-    this.progressBar.clear();
+    this.currentChannel = params.channel ?? null;
 
     if (!this.settings.enabled) {
+      this.teardownActiveRuntime();
       return;
     }
 
+    this.activateRuntime();
     await this.refreshSegments(false);
   }
 
   async refreshSegments(forceRefresh = false): Promise<void> {
-    if (!this.currentVideoId) return;
+    if (!this.currentVideoId || !this.settings.enabled) return;
 
     this.abortInFlightFetch();
     const controller = new AbortController();
@@ -284,12 +273,16 @@ export class SponsorBlockController {
       signal: controller.signal,
     });
 
-    if (controller.signal.aborted || requestedVideoId !== this.currentVideoId) {
+    if (
+      controller.signal.aborted ||
+      requestedVideoId !== this.currentVideoId ||
+      !this.settings.enabled
+    ) {
       return;
     }
 
     if (result.ok) {
-      this.engine.setVideoSegments(requestedVideoId, result.data);
+      this.engine.setVideoSegments(requestedVideoId, result.data, this.currentChannel);
       this.renderProgressBar();
     }
   }
@@ -299,23 +292,53 @@ export class SponsorBlockController {
   }
 
   destroy(): void {
+    this.teardownActiveRuntime();
+    this.currentVideo = null;
+    this.currentVideoId = '';
+    this.currentPlayerRoot = null;
+    this.currentTitleAnchor = null;
+    this.currentChannel = null;
+  }
+
+  private activateRuntime(): void {
+    if (!this.currentVideo || !this.currentPlayerRoot) return;
+
+    this.attachVideoListeners(this.currentVideo);
+    this.engine.attach(this.currentVideo);
+    this.engine.setVideoSegments(this.currentVideoId, [], this.currentChannel);
+
+    this.overlay.mount(this.currentPlayerRoot);
+    this.overlay.updateSettings(this.settings);
+    this.progressBar.mount(this.currentPlayerRoot);
+    this.progressBar.clear();
+  }
+
+  private teardownActiveRuntime(): void {
     this.abortInFlightFetch();
-    if (this.currentVideo) {
-      this.currentVideo.removeEventListener('durationchange', this.boundOnDurationChange);
-      this.currentVideo.removeEventListener('loadedmetadata', this.boundOnDurationChange);
-      this.currentVideo = null;
-    }
+    this.detachVideoListeners();
     this.engine.detach();
     this.progressBar.unmount();
     this.overlay.unmount();
     this.submitUI.close();
-    this.currentVideoId = '';
-    this.currentPlayerRoot = null;
-    this.currentTitleAnchor = null;
+  }
+
+  private attachVideoListeners(video: HTMLVideoElement): void {
+    if (this.videoListenersAttached && this.currentVideo === video) return;
+    video.addEventListener('durationchange', this.boundOnDurationChange);
+    video.addEventListener('loadedmetadata', this.boundOnDurationChange);
+    this.videoListenersAttached = true;
+  }
+
+  private detachVideoListeners(): void {
+    if (this.currentVideo && this.videoListenersAttached) {
+      this.currentVideo.removeEventListener('durationchange', this.boundOnDurationChange);
+      this.currentVideo.removeEventListener('loadedmetadata', this.boundOnDurationChange);
+    }
+    this.videoListenersAttached = false;
   }
 
   private renderProgressBar(): void {
-    if (!this.currentVideo) return;
+    if (!this.currentVideo || !this.settings.enabled) return;
     const duration = this.currentVideo.duration;
     if (!Number.isFinite(duration) || duration <= 0) return;
 

@@ -4,6 +4,19 @@ All notable changes to **YTPP — Prism for YouTube** are documented in this fil
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-11
+
+### Changed (Breaking / Overhaul)
+- **Strict All-Features-OFF Default (`SETTINGS_SCHEMA_VERSION = 2`)**: Fresh installations start with every single feature module and standalone toggle strictly OFF (`enabled: false` / `'auto'` / `'none'` / `0` / `[]`) while the extension master power switch is ready (`enabled: true`). YouTube renders 100% untouched — zero injected `<style>` tags, zero DOM nodes, zero observers, zero `localStorage` writes, and zero background API calls — until you opt into the specific modules you want.
+- **Complete "Obsidian Precision" UI Redesign (`src/ui/`)**:
+  - Disciplined dark (`#0b0c10` / `#13151c`) and light (`#f5f6f8` / `#ffffff`) design system with a single consistent crimson accent (`#ff2d46`) for all active toggles/tabs/CTAs, emerald strictly for live status/saved metrics, and amber strictly for warnings.
+  - Eliminated Popup dead space and awkward scrollbar overflow (`400px` precision flex layout, uniform 3×2 action grid, single clean telemetry strip with zero duplicate HDR labels, and subtle "All features are OFF by default" onboarding callout).
+  - Promoted **Feed Content Filters** to its own dedicated Dashboard view (7 focused views total: `Overview`, `History`, `SponsorBlock`, `Elements`, `Feed Filters`, `Playback & Guards`, `Backup & Privacy`), removed duplicate theme switcher, fixed the Elements preset grid to a symmetrical 3×2 layout, added an **Overview Module Power Grid** and **"Turn Off All Features"** action, and added responsive narrow-window collapse (`<= 880px`).
+- **In-Page YouTube Rendering Overhaul**:
+  - Fixed Return YouTube Dislike button width clipping (`data-ytpp-ryd-btn="true"` auto-width) and zero-shift ratio bar placement.
+  - Fixed Player Control Bar `.ytp-right-controls` geometry, Speed-Adjusted Remaining Time single-line alignment, SponsorBlock `pointer-events: none` progress bar overlay, and Shadow DOM host `pointer-events: none` across all player overlays (`ResumePrompt`, `SponsorBlock`, `Enhancer` toasts/pills, and `ElementPicker`).
+  - Hardened Element Controller catalog selectors to prevent unintended layout breaks.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

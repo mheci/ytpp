@@ -11,8 +11,8 @@ const PROGRESS_BAR_STYLES = `
 :host {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  z-index: 42;
+  pointer-events: none !important;
+  z-index: 34;
   overflow: visible;
   display: block;
 }
@@ -23,24 +23,20 @@ const PROGRESS_BAR_STYLES = `
   right: 0;
   top: 0;
   bottom: 0;
-  pointer-events: none;
+  height: 100%;
+  pointer-events: none !important;
 }
 
 .ytpp-sb-segment {
   position: absolute;
   top: 0;
   bottom: 0;
+  height: 100%;
   min-width: 2px;
+  border-radius: 0;
   opacity: 0.85;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: opacity 120ms ease, transform 120ms ease;
+  pointer-events: none !important;
   box-sizing: border-box;
-}
-
-.ytpp-sb-segment:hover {
-  opacity: 1;
-  transform: scaleY(1.35);
 }
 
 .ytpp-sb-segment--mute {
@@ -56,41 +52,35 @@ const PROGRESS_BAR_STYLES = `
 .ytpp-sb-poi {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   transform: translate(-50%, -50%) rotate(45deg);
   border-radius: 2px;
   border: 1.5px solid #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-  pointer-events: auto;
-  cursor: pointer;
-  z-index: 4;
-  transition: transform 120ms ease;
-}
-
-.ytpp-sb-poi:hover {
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.25);
+  pointer-events: none !important;
+  z-index: 2;
 }
 
 .ytpp-sb-tooltip {
   position: absolute;
   bottom: calc(100% + 10px);
   transform: translateX(-50%);
-  background: rgba(15, 15, 20, 0.94);
+  background: rgba(17, 19, 25, 0.94);
   color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
   padding: 5px 8px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 11.5px;
   line-height: 1.3;
   white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
   display: none;
   align-items: center;
   gap: 6px;
-  z-index: 10;
+  z-index: 5;
 }
 
 .ytpp-sb-tooltip--visible {
@@ -124,6 +114,12 @@ export interface RenderedSegmentGeometry {
   readonly leftPercent: number;
   readonly widthPercent: number;
   readonly isPoi: boolean;
+}
+
+interface RenderedEntry {
+  readonly segment: SponsorSegment;
+  readonly geo: RenderedSegmentGeometry;
+  readonly color: string;
 }
 
 /**
@@ -194,10 +190,11 @@ export function resolveProgressBarTarget(root: ParentNode): HTMLElement | null {
 
 /**
  * Shadow DOM progress bar segment renderer for YouTube's player timeline.
+ * All overlay elements enforce `pointer-events: none !important` so YouTube's native
+ * scrub bar hover thumbnails and click/drag seeking work with zero interference.
  */
 export class ProgressBarRenderer {
   private readonly doc: Document;
-  private readonly onSegmentClick?: (segment: SponsorSegment) => void;
 
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
@@ -209,13 +206,18 @@ export class ProgressBarRenderer {
 
   private mountTarget: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private renderedEntries: RenderedEntry[] = [];
   private lastSegments: readonly SponsorSegment[] = [];
   private lastDuration = 0;
   private lastSettings?: Pick<SponsorBlockSettings, 'categoryColors' | 'showProgressBarSegments'>;
 
+  private readonly boundOnTargetMouseMove: (event: MouseEvent) => void;
+  private readonly boundOnTargetMouseLeave: () => void;
+
   constructor(options: ProgressBarRendererOptions = {}) {
     this.doc = options.doc ?? document;
-    this.onSegmentClick = options.onSegmentClick;
+    this.boundOnTargetMouseMove = (event) => this.handlePassiveHover(event);
+    this.boundOnTargetMouseLeave = () => this.hideTooltip();
   }
 
   mount(targetOrPlayerRoot: HTMLElement): boolean {
@@ -242,6 +244,9 @@ export class ProgressBarRenderer {
       {
         className: 'ytpp-sb-progress-host',
         attrs: { 'data-ytpp-sb-progress': 'true' },
+        styles: {
+          pointerEvents: 'none',
+        },
       },
       [],
       this.doc,
@@ -264,6 +269,9 @@ export class ProgressBarRenderer {
     shadow.appendChild(track);
     shadow.appendChild(tooltip);
     resolved.appendChild(host);
+
+    resolved.addEventListener('mousemove', this.boundOnTargetMouseMove, { passive: true });
+    resolved.addEventListener('mouseleave', this.boundOnTargetMouseLeave, { passive: true });
 
     this.host = host;
     this.shadow = shadow;
@@ -293,6 +301,7 @@ export class ProgressBarRenderer {
     this.lastSegments = segments;
     this.lastDuration = duration;
     this.lastSettings = settings;
+    this.renderedEntries = [];
 
     if (!this.trackEl) return;
 
@@ -313,6 +322,7 @@ export class ProgressBarRenderer {
 
       const color = getCategoryColor(seg.category, settings);
       const meta = getCategoryMetadata(seg.category);
+      this.renderedEntries.push({ segment: seg, geo, color });
 
       if (geo.isPoi) {
         const marker = createEl(
@@ -329,16 +339,6 @@ export class ProgressBarRenderer {
           [],
           this.doc,
         );
-
-        marker.addEventListener('mouseenter', () => {
-          this.showTooltip(seg, color, geo.leftPercent);
-        });
-        marker.addEventListener('mouseleave', () => this.hideTooltip());
-        marker.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.onSegmentClick?.(seg);
-        });
-
         this.trackEl.appendChild(marker);
       } else {
         const className =
@@ -365,17 +365,6 @@ export class ProgressBarRenderer {
           [],
           this.doc,
         );
-
-        const centerPercent = geo.leftPercent + geo.widthPercent / 2;
-        bar.addEventListener('mouseenter', () => {
-          this.showTooltip(seg, color, centerPercent);
-        });
-        bar.addEventListener('mouseleave', () => this.hideTooltip());
-        bar.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.onSegmentClick?.(seg);
-        });
-
         this.trackEl.appendChild(bar);
       }
     }
@@ -383,10 +372,15 @@ export class ProgressBarRenderer {
 
   clear(): void {
     this.lastSegments = [];
+    this.renderedEntries = [];
     if (this.trackEl) {
       clearChildren(this.trackEl);
     }
     this.hideTooltip();
+  }
+
+  getHostElement(): HTMLDivElement | null {
+    return this.host;
   }
 
   getShadowRoot(): ShadowRoot | null {
@@ -402,6 +396,10 @@ export class ProgressBarRenderer {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+    if (this.mountTarget) {
+      this.mountTarget.removeEventListener('mousemove', this.boundOnTargetMouseMove);
+      this.mountTarget.removeEventListener('mouseleave', this.boundOnTargetMouseLeave);
+    }
     if (this.host && this.host.parentNode) {
       this.host.parentNode.removeChild(this.host);
     }
@@ -413,6 +411,44 @@ export class ProgressBarRenderer {
     this.tooltipTitleEl = null;
     this.tooltipTimeEl = null;
     this.mountTarget = null;
+    this.renderedEntries = [];
+  }
+
+  private handlePassiveHover(event: MouseEvent): void {
+    if (!this.mountTarget || this.renderedEntries.length === 0) {
+      this.hideTooltip();
+      return;
+    }
+
+    const rect = this.mountTarget.getBoundingClientRect();
+    if (!rect || rect.width <= 0) {
+      this.hideTooltip();
+      return;
+    }
+
+    const percent = ((event.clientX - rect.left) / rect.width) * 100;
+    if (percent < 0 || percent > 100) {
+      this.hideTooltip();
+      return;
+    }
+
+    for (const entry of this.renderedEntries) {
+      if (entry.geo.isPoi) {
+        if (Math.abs(percent - entry.geo.leftPercent) <= 1.2) {
+          this.showTooltip(entry.segment, entry.color, entry.geo.leftPercent);
+          return;
+        }
+      } else if (
+        percent >= entry.geo.leftPercent &&
+        percent <= entry.geo.leftPercent + entry.geo.widthPercent
+      ) {
+        const center = entry.geo.leftPercent + entry.geo.widthPercent / 2;
+        this.showTooltip(entry.segment, entry.color, center);
+        return;
+      }
+    }
+
+    this.hideTooltip();
   }
 
   private showTooltip(segment: SponsorSegment, color: string, anchorPercent: number): void {

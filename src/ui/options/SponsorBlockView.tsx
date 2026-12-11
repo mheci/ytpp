@@ -167,7 +167,6 @@ export function SponsorBlockView({
               label="Enable SponsorBlock"
               description="Automatically skip or highlight community-submitted sponsor segments."
               checked={sb.enabled}
-              tone="emerald"
               onChange={(enabled) => void onUpdateSettings({ sponsorBlock: { enabled } })}
             />
             <ToggleSwitch
@@ -175,7 +174,6 @@ export function SponsorBlockView({
               label="Show Segments on Progress Bar"
               description="Color-code sponsor, intro, and highlight segments on the YouTube scrubber."
               checked={sb.showProgressBarSegments}
-              tone="emerald"
               onChange={(showProgressBarSegments) =>
                 void onUpdateSettings({ sponsorBlock: { showProgressBarSegments } })
               }
@@ -185,7 +183,6 @@ export function SponsorBlockView({
               label="Show Skip Notice with Unskip & Vote"
               description="Display a floating toast with Unskip, Upvote, and Downvote buttons."
               checked={sb.showSkipNotice}
-              tone="emerald"
               onChange={(showSkipNotice) =>
                 void onUpdateSettings({ sponsorBlock: { showSkipNotice } })
               }
@@ -373,7 +370,7 @@ export function SponsorBlockView({
                 if (e.key === 'Enter') void handleAddWhitelist();
               }}
             />
-            <button type="button" class="ytpp-btn ytpp-btn-emerald" onClick={() => void handleAddWhitelist()}>
+            <button type="button" class="ytpp-btn ytpp-btn-primary" onClick={() => void handleAddWhitelist()}>
               <IconPlus size={14} />
               <span>Add</span>
             </button>
@@ -449,7 +446,7 @@ export function SponsorBlockView({
             </button>
             <button
               type="button"
-              class="ytpp-btn ytpp-btn-emerald ytpp-btn-sm"
+              class="ytpp-btn ytpp-btn-primary ytpp-btn-sm"
               disabled={loadingUserInfo}
               onClick={() => void handleFetchUserInfo()}
             >

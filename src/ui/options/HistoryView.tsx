@@ -215,7 +215,7 @@ export function HistoryView({
           {h.trackingPaused ? (
             <span class="ytpp-badge ytpp-badge-amber">Privacy Pause Active</span>
           ) : (
-            <span class="ytpp-badge ytpp-badge-indigo">Local IndexedDB</span>
+            <span class="ytpp-badge">Local IndexedDB</span>
           )}
         </div>
 
@@ -226,7 +226,6 @@ export function HistoryView({
               label="Enable Watch History Tracking"
               description="Stores watch sessions, progress intervals, and bookmarks locally in IndexedDB."
               checked={h.enabled}
-              tone="indigo"
               onChange={(enabled) => void onUpdateSettings({ history: { enabled } })}
             />
             <ToggleSwitch
@@ -248,7 +247,6 @@ export function HistoryView({
               label="Show Smart Resume Prompt"
               description="Display a non-blocking overlay offering to resume where you left off."
               checked={h.resumePromptEnabled}
-              tone="indigo"
               onChange={(resumePromptEnabled) =>
                 void onUpdateSettings({ history: { resumePromptEnabled } })
               }
@@ -571,7 +569,7 @@ export function HistoryView({
                       </div>
                     </div>
 
-                    <span class={`ytpp-badge ytpp-num ${video.completed ? 'ytpp-badge-emerald' : 'ytpp-badge-indigo'}`}>
+                    <span class={`ytpp-badge ytpp-num ${video.completed ? 'ytpp-badge-emerald' : ''}`}>
                       {video.completed ? 'Completed' : `${pct}%`}
                     </span>
 
@@ -587,7 +585,7 @@ export function HistoryView({
 
                       <button
                         type="button"
-                        class={`ytpp-btn ytpp-btn-icon-sm ${video.bookmarked ? 'ytpp-btn-indigo' : 'ytpp-btn-ghost'}`}
+                        class={`ytpp-btn ytpp-btn-icon-sm ${video.bookmarked ? 'ytpp-btn-primary' : 'ytpp-btn-ghost'}`}
                         aria-pressed={video.bookmarked}
                         aria-label={video.bookmarked ? 'Remove video bookmark' : 'Bookmark video'}
                         onClick={() => void handleToggleVideoBookmark(video)}

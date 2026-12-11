@@ -169,6 +169,8 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
   const defaults = base ? structuredClone(base) : createDefaultSettings();
   if (!isRecord(input)) return defaults;
 
+  const enabled = asBool(input.enabled, defaults.enabled);
+
   const uiTheme =
     typeof input.uiTheme === 'string' && VALID_THEMES.has(input.uiTheme as UITheme)
       ? (input.uiTheme as UITheme)
@@ -395,6 +397,7 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
 
   const enhancer = {
     speed: {
+      enabled: asBool(rawSpeed.enabled, defaults.enhancer.speed.enabled),
       defaultSpeed: clampNumber(
         rawSpeed.defaultSpeed,
         defaults.enhancer.speed.defaultSpeed,
@@ -581,6 +584,7 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
       downloadFile: asBool(rawShot.downloadFile, defaults.enhancer.screenshot.downloadFile),
     },
     playerControls: {
+      enabled: asBool(rawControls.enabled, defaults.enhancer.playerControls.enabled),
       showScreenshot: asBool(
         rawControls.showScreenshot,
         defaults.enhancer.playerControls.showScreenshot,
@@ -628,6 +632,7 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
 
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
+    enabled,
     uiTheme,
     history,
     sponsorBlock,

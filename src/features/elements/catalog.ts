@@ -175,8 +175,9 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     pageScopes: ['global'],
     selectors: [
       'ytd-masthead #buttons ytd-topbar-menu-button-renderer:has(a[href*="/upload"])',
+      'ytd-masthead #buttons ytd-topbar-menu-button-renderer:has(button[aria-label="Create"])',
       'ytd-masthead #buttons ytd-button-renderer:has(button[aria-label="Create"])',
-      'ytd-masthead #buttons ytd-topbar-menu-button-renderer:first-of-type:has(yt-icon-button)',
+      'ytd-masthead #buttons ytd-button-renderer:has(a[href*="/upload"])',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -553,7 +554,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     selectors: [
       'ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(a[href*="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"])',
       'ytd-browse[page-subtype="home"] ytd-rich-shelf-renderer[is-breaking-news]',
-      'ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has([title*="News" i])',
+      'ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(#title-container #title[title*="News" i])',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -719,7 +720,8 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     selectors: [
       'ytd-badge-supported-renderer .badge-style-type-verified',
       'ytd-badge-supported-renderer .badge-style-type-verified-artist',
-      'span.yt-core-attributed-string__image-element:has(svg)',
+      'ytd-channel-name span.yt-core-attributed-string__image-element:has(svg)',
+      'yt-content-metadata-view-model span.yt-core-attributed-string__image-element:has(svg)',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -841,7 +843,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     pageScopes: ['home', 'subscriptions', 'search', 'watch', 'channel'],
     selectors: [
       'ytd-thumbnail-overlay-toggle-button-renderer',
-      '#hover-overlays',
+      'ytd-thumbnail #hover-overlays',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -909,7 +911,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
       '#video-title.ytd-video-renderer',
       '#video-title.ytd-compact-video-renderer',
       '#video-title.ytd-grid-video-renderer',
-      'a#video-title-link',
+      'ytd-rich-grid-media a#video-title-link',
       'yt-lockup-metadata-view-model .yt-lockup-metadata-view-model-wiz__title',
       'yt-lockup-metadata-view-model .yt-lockup-metadata-view-model__title',
     ],
@@ -1522,9 +1524,9 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     category: 'watch_info',
     pageScopes: ['watch'],
     selectors: [
-      'button[aria-label="Ask"]',
-      'yt-button-view-model:has(button[aria-label="Ask"])',
-      '#flexible-item-buttons yt-button-view-model:has([aria-label*="Ask" i])',
+      'ytd-watch-metadata #actions button[aria-label="Ask"]',
+      'ytd-watch-metadata #actions yt-button-view-model:has(button[aria-label="Ask"])',
+      'ytd-watch-metadata #flexible-item-buttons yt-button-view-model:has(button[aria-label^="Ask " i])',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -1538,10 +1540,11 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     category: 'watch_info',
     pageScopes: ['watch'],
     selectors: [
-      'ytd-expandable-metadata-renderer:has([aria-label*="AI" i])',
-      '#video-summary',
-      'ytd-video-summary-renderer',
-      'ytd-comments-entry-point-header-renderer:has([aria-label*="Topics" i])',
+      'ytd-watch-flexy ytd-expandable-metadata-renderer[has-video-summary]',
+      'ytd-watch-flexy #video-summary',
+      'ytd-watch-flexy ytd-video-summary-renderer',
+      'ytd-watch-flexy ytd-comments-entry-point-header-renderer:has([aria-label*="AI-generated" i])',
+      'ytd-watch-flexy ytd-comments-entry-point-header-renderer:has([aria-label*="Topics" i])',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -1716,7 +1719,8 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
       },
       {
         selectors: ['ytd-watch-flexy:not([theater]):not([fullscreen]) #primary'],
-        declaration: 'margin-left: auto !important; margin-right: auto !important; max-width: 1280px !important;',
+        declaration:
+          'margin-left: auto !important; margin-right: auto !important; padding-right: 0 !important; max-width: 1280px !important; width: 100% !important;',
       },
     ],
     defaultEnabled: false,
@@ -2081,7 +2085,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     pageScopes: ['search'],
     selectors: [
       'ytd-search ytd-shelf-renderer:has(#title[title*="Latest from" i])',
-      'ytd-search ytd-shelf-renderer:has(a[href*="/@"])',
+      'ytd-search ytd-shelf-renderer:has(span#title[title*="Latest from" i])',
     ],
     cssMode: 'hide',
     defaultEnabled: false,
@@ -2212,7 +2216,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     category: 'channel',
     pageScopes: ['channel'],
     selectors: [
-      'ytd-browse[page-subtype="channels"] yt-content-metadata-view-model',
+      'ytd-browse[page-subtype="channels"] yt-page-header-view-model yt-content-metadata-view-model',
       'ytd-c4-tabbed-header-renderer #meta #channel-handle',
       'ytd-c4-tabbed-header-renderer #subscriber-count',
     ],
@@ -2445,7 +2449,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     category: 'popups',
     pageScopes: ['popups', 'global'],
     selectors: [
-      'ytd-modal-with-title-and-button-renderer',
+      'ytd-popup-container ytd-modal-with-title-and-button-renderer',
       'ytd-feed-nudge-renderer',
       'ytd-hint-renderer',
     ],

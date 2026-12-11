@@ -17,6 +17,7 @@ import {
   YT_AMBIENT_GUARD_CSS,
   applyYtPlayerStorageGuards,
   extractTrackMetadata,
+  hasAnyPlaybackGuardEnabled,
   isDisabledUserPrefValue,
   matchesGuardMenuItem,
   selectPreferredAudioTrack,
@@ -28,6 +29,7 @@ import {
   YTPP_QC_CONFIG_EVENT,
   YTPP_QC_MEDIA_INFO_EVENT,
   YTPP_QC_QUERY_MEDIA_EVENT,
+  hasAnyBridgeFeatureEnabled,
   normalizeQualityLevel,
   parseBridgeConfig,
   parsePlayerMediaInfo,
@@ -177,6 +179,11 @@ export function initMainWorldQualityCodecBridge(options?: {
   const getGuardsConfig = (): PlaybackGuardsSettings =>
     config?.playbackGuards ?? DEFAULT_PLAYBACK_GUARDS_LOCAL;
 
+  const isAnyMainFeatureActive = (): boolean => {
+    if (!config) return false;
+    return hasAnyBridgeFeatureEnabled(config.quality, config.codec, getGuardsConfig());
+  };
+
   // -------------------------------------------------------------------------
   // 0. Pre-boot Playback Guards (localStorage + instant Ambient Mode CSS)
   // -------------------------------------------------------------------------
@@ -197,17 +204,21 @@ export function initMainWorldQualityCodecBridge(options?: {
 
   const applyPreBootGuards = (): void => {
     const guards = getGuardsConfig();
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        applyYtPlayerStorageGuards(window.localStorage, guards);
+    if (hasAnyPlaybackGuardEnabled(guards)) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          applyYtPlayerStorageGuards(window.localStorage, guards);
+        }
+      } catch {
+        // ignore localStorage access failures
       }
-    } catch {
-      // ignore localStorage access failures
     }
     syncAmbientGuardStyle(guards.disableAmbientMode);
   };
 
-  applyPreBootGuards();
+  if (isAnyMainFeatureActive()) {
+    applyPreBootGuards();
+  }
 
   // -------------------------------------------------------------------------
   // 1. Synchronous Codec Blocking Hooks (before YouTube player scripts run)
@@ -438,6 +449,11 @@ export function initMainWorldQualityCodecBridge(options?: {
     const guards = getGuardsConfig();
     syncAmbientGuardStyle(guards.disableAmbientMode);
     syncAmbientFlexyObserver(guards.disableAmbientMode);
+
+    if (!hasAnyPlaybackGuardEnabled(guards)) {
+      unwrapPlayerGuardMethods(findMoviePlayer());
+      return true;
+    }
 
     const player = findMoviePlayer();
     if (!player) return false;
@@ -907,11 +923,26 @@ export function initMainWorldQualityCodecBridge(options?: {
     resolveCodecBlocks(validated.codec);
     applyPreBootGuards();
 
+    if (!isAnyMainFeatureActive()) {
+      clearRetryTimer();
+      clearGuardRetryTimer();
+      stopAmbientObserver();
+      detachPlayerListeners();
+      syncAmbientGuardStyle(false);
+      return;
+    }
+
     attachPlayerListeners();
     if (validated.quality.enabled) {
       scheduleQualityLock(true);
     }
-    scheduleGuardEnforcement(true);
+    if (hasAnyPlaybackGuardEnabled(validated.playbackGuards)) {
+      scheduleGuardEnforcement(true);
+    } else {
+      clearGuardRetryTimer();
+      stopAmbientObserver();
+      unwrapPlayerGuardMethods(findMoviePlayer());
+    }
   };
 
   const onQueryMediaEvent = (event: Event): void => {
@@ -927,9 +958,14 @@ export function initMainWorldQualityCodecBridge(options?: {
   };
 
   const onDomReady = (): void => {
+    if (!isAnyMainFeatureActive()) return;
     attachPlayerListeners();
-    scheduleQualityLock(true);
-    scheduleGuardEnforcement(true);
+    if (getQualityConfig().enabled) {
+      scheduleQualityLock(true);
+    }
+    if (hasAnyPlaybackGuardEnabled(getGuardsConfig())) {
+      scheduleGuardEnforcement(true);
+    }
   };
 
   window.addEventListener(YTPP_QC_CONFIG_EVENT, onConfigEvent);

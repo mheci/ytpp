@@ -1,7 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createDefaultSettings, DEFAULT_ENHANCER_SETTINGS } from '@shared/defaults';
 import * as messages from '@shared/messages';
-import { EnhancerSuite } from '../../src/features/enhancer/index';
+import { EnhancerSuite, YTPP_BRIDGE_STORAGE_KEY } from '../../src/features/enhancer/index';
+
+function createEnabledPlayerControlsSettings() {
+  return {
+    ...DEFAULT_ENHANCER_SETTINGS,
+    abLoopEnabled: true,
+    bookmarksEnabled: true,
+    commandPaletteEnabled: true,
+    playerControls: {
+      enabled: true,
+      showScreenshot: true,
+      showAbLoop: true,
+      showBookmark: true,
+      showSponsorSubmit: true,
+      showCommandPalette: true,
+    },
+  };
+}
 
 describe('EnhancerSuite orchestrator', () => {
   beforeEach(() => {
@@ -76,20 +93,84 @@ describe('EnhancerSuite orchestrator', () => {
     suite.destroy();
   });
 
-  it('mounts player controls into .ytp-right-controls and cleans up on destroy', () => {
+  it('maintains strict zero-footprint (0 DOM nodes, 0 style tags, 0 localStorage writes, 0 key hijacks) with v2.0.0 all-OFF defaults', () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', {
+      value: {
+        get length() {
+          return store.size;
+        },
+        clear: () => store.clear(),
+        getItem: (k: string) => store.get(k) ?? null,
+        key: (i: number) => Array.from(store.keys())[i] ?? null,
+        removeItem: (k: string) => store.delete(k),
+        setItem: (k: string, v: string) => store.set(k, String(v)),
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    const player = document.createElement('div');
+    player.id = 'movie_player';
+    const video = document.createElement('video');
+    video.className = 'html5-main-video';
+    video.currentTime = 30;
+    video.playbackRate = 1.0;
+    Object.defineProperty(video, 'duration', { value: 180, configurable: true });
+    player.appendChild(video);
+
     const rightControls = document.createElement('div');
     rightControls.className = 'ytp-right-controls';
-    document.body.appendChild(rightControls);
+    const timeDisplay = document.createElement('div');
+    timeDisplay.className = 'ytp-time-display';
+    player.append(timeDisplay, rightControls);
+    document.body.appendChild(player);
 
     const suite = new EnhancerSuite(DEFAULT_ENHANCER_SETTINGS);
     suite.start();
 
-    const cluster = document.getElementById('ytpp-player-controls-cluster');
-    expect(cluster).not.toBeNull();
-    expect(cluster?.querySelectorAll('button.ytpp-ctrl-btn')).toHaveLength(5);
+    expect(document.querySelector('[data-ytpp-ui]')).toBeNull();
+    expect(document.getElementById('ytpp-player-controls-cluster')).toBeNull();
+    expect(document.getElementById('ytpp-player-controls-style')).toBeNull();
+    expect(document.getElementById('ytpp-ambient-guard')).toBeNull();
+    expect(document.querySelector('.ytpp-remaining-time')).toBeNull();
+    expect(store.has(YTPP_BRIDGE_STORAGE_KEY)).toBe(false);
+
+    // Shortcuts must NOT fire when disabled
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', altKey: true, cancelable: true }),
+    );
+    expect(suite.commandPalette.isPaletteOpen()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ']', cancelable: true }));
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', altKey: true, cancelable: true }),
+    );
+    expect(video.playbackRate).toBe(1.0);
+    expect(video.currentTime).toBe(30);
 
     suite.destroy();
+  });
+
+  it('mounts player controls into .ytp-right-controls and cleans up cluster + style on disable/destroy', () => {
+    const rightControls = document.createElement('div');
+    rightControls.className = 'ytp-right-controls';
+    document.body.appendChild(rightControls);
+
+    const suite = new EnhancerSuite(createEnabledPlayerControlsSettings());
+    suite.start();
+
+    const cluster = document.getElementById('ytpp-player-controls-cluster');
+    expect(cluster).not.toBeNull();
+    expect(document.getElementById('ytpp-player-controls-style')).not.toBeNull();
+    expect(cluster?.querySelectorAll('button.ytpp-ctrl-btn')).toHaveLength(5);
+
+    // Toggling OFF live removes both cluster AND injected <style>
+    suite.updateSettings(DEFAULT_ENHANCER_SETTINGS);
     expect(document.getElementById('ytpp-player-controls-cluster')).toBeNull();
+    expect(document.getElementById('ytpp-player-controls-style')).toBeNull();
+
+    suite.destroy();
   });
 
   it('handles content-script messages for speed, audio, pause, and active video state', async () => {
@@ -134,7 +215,7 @@ describe('EnhancerSuite orchestrator', () => {
     document.body.appendChild(rightControls);
 
     const suite = new EnhancerSuite(
-      DEFAULT_ENHANCER_SETTINGS,
+      createEnabledPlayerControlsSettings(),
       {},
       { sponsorSubmitEnabled: false },
     );
@@ -145,6 +226,7 @@ describe('EnhancerSuite orchestrator', () => {
     ).toBeNull();
 
     const full = createDefaultSettings();
+    full.enhancer = createEnabledPlayerControlsSettings();
     full.sponsorBlock.showSubmitButton = true;
     suite.updateFullSettings(full);
     expect(
@@ -279,9 +361,9 @@ describe('EnhancerSuite orchestrator', () => {
       data: {
         ok: true,
         guards: {
-          disableStableVolume: true,
+          disableStableVolume: false,
           disableAmbientMode: false,
-          disableVoiceBoost: true,
+          disableVoiceBoost: false,
           blockAutoDubbed: true,
           showGuardToast: true,
         },
@@ -292,9 +374,9 @@ describe('EnhancerSuite orchestrator', () => {
       patch: {
         enhancer: {
           playbackGuards: {
-            disableStableVolume: true,
+            disableStableVolume: false,
             disableAmbientMode: false,
-            disableVoiceBoost: true,
+            disableVoiceBoost: false,
             blockAutoDubbed: true,
             showGuardToast: true,
           },

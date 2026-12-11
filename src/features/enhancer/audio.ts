@@ -61,6 +61,7 @@ const attachedChains = new WeakMap<HTMLVideoElement, AudioChain>();
 export class AudioEnhancerController {
   private config: AudioEnhancerConfig;
   private video: HTMLVideoElement | null = null;
+  private listening = false;
 
   private readonly onPlay = (): void => {
     this.applyToCurrentVideo();
@@ -79,11 +80,28 @@ export class AudioEnhancerController {
     };
   }
 
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    const needed = isAudioEffectActive(this.config);
+    if (needed && !this.listening) {
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = true;
+      this.attachVideoListener();
+    } else if (!needed && this.listening) {
+      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
+      if (this.video) {
+        this.video.removeEventListener('play', this.onPlay);
+      }
+    }
+  }
+
   public start(): void {
     if (typeof window === 'undefined') return;
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-    this.attachVideoListener();
-    this.applyToCurrentVideo();
+    this.syncListeners();
+    if (isAudioEffectActive(this.config)) {
+      this.applyToCurrentVideo();
+    }
   }
 
   public getConfig(): AudioEnhancerConfig {
@@ -96,6 +114,7 @@ export class AudioEnhancerController {
       nightMode: Boolean(next.nightMode),
       mono: Boolean(next.mono),
     };
+    this.syncListeners();
     this.applyToCurrentVideo();
   }
 
@@ -224,8 +243,9 @@ export class AudioEnhancerController {
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
     if (this.video) {
       this.video.removeEventListener('play', this.onPlay);

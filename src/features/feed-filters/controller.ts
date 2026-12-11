@@ -228,6 +228,7 @@ export class FeedFilterController {
 
   private started = false;
   private destroyed = false;
+  private navListenersAttached = false;
   private observer: MutationObserver | null = null;
   private rafId: number | null = null;
   private throttleTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -242,44 +243,35 @@ export class FeedFilterController {
     this.now = options.now ?? (() => Date.now());
   }
 
+  public isObserving(): boolean {
+    return this.observer !== null;
+  }
+
   public start(): void {
     if (this.destroyed || this.started) {
       return;
     }
     this.started = true;
 
-    this.ensureStyle();
-    this.scanNow();
-
-    const target = this.doc.body ?? this.doc.documentElement;
-    if (target && typeof MutationObserver !== 'undefined') {
-      this.observer = new MutationObserver((mutations) => {
-        if (!hasActiveFeedFilters(this.settings, this.now())) {
-          return;
-        }
-        for (const m of mutations) {
-          if (m.addedNodes.length > 0) {
-            this.scheduleScan();
-            return;
-          }
-        }
-      });
-      this.observer.observe(target, { childList: true, subtree: true });
+    // Strict zero-footprint when OFF or no filters are active:
+    // inject ZERO <style>, attach ZERO MutationObserver, touch ZERO DOM nodes.
+    if (!hasActiveFeedFilters(this.settings, this.now())) {
+      return;
     }
 
-    this.win.addEventListener('yt-navigate-finish', this.boundHandleNav);
-    this.win.addEventListener('yt-page-data-updated', this.boundHandleNav);
+    this.activateRuntime();
   }
 
   public updateSettings(next: FeedFilterSettings): void {
     this.settings = next;
-    if (this.destroyed) {
+    if (this.destroyed || !this.started) {
       return;
     }
-    if (this.started) {
-      this.ensureStyle();
-      this.scanNow();
+    if (!hasActiveFeedFilters(this.settings, this.now())) {
+      this.deactivateRuntime();
+      return;
     }
+    this.activateRuntime();
   }
 
   public getSettings(): FeedFilterSettings {
@@ -300,7 +292,7 @@ export class FeedFilterController {
     this.lastScanMs = nowMs;
 
     if (!hasActiveFeedFilters(this.settings, nowMs)) {
-      this.clearAllCardAttributes();
+      this.deactivateRuntime();
       return { scanned: 0, hidden: 0, dimmed: 0 };
     }
 
@@ -348,7 +340,12 @@ export class FeedFilterController {
   }
 
   public scheduleScan(): void {
-    if (this.destroyed || this.rafId !== null || this.throttleTimerId !== null) {
+    if (
+      this.destroyed ||
+      !hasActiveFeedFilters(this.settings, this.now()) ||
+      this.rafId !== null ||
+      this.throttleTimerId !== null
+    ) {
       return;
     }
 
@@ -381,7 +378,41 @@ export class FeedFilterController {
     }
     this.destroyed = true;
     this.started = false;
+    this.deactivateRuntime();
+  }
 
+  private activateRuntime(): void {
+    this.ensureStyle();
+
+    if (!this.observer && typeof MutationObserver !== 'undefined') {
+      const target = this.doc.body ?? this.doc.documentElement;
+      if (target) {
+        this.observer = new MutationObserver((mutations) => {
+          if (!hasActiveFeedFilters(this.settings, this.now())) {
+            this.deactivateRuntime();
+            return;
+          }
+          for (const m of mutations) {
+            if (m.addedNodes.length > 0) {
+              this.scheduleScan();
+              return;
+            }
+          }
+        });
+        this.observer.observe(target, { childList: true, subtree: true });
+      }
+    }
+
+    if (!this.navListenersAttached) {
+      this.navListenersAttached = true;
+      this.win.addEventListener('yt-navigate-finish', this.boundHandleNav);
+      this.win.addEventListener('yt-page-data-updated', this.boundHandleNav);
+    }
+
+    this.scanNow();
+  }
+
+  private deactivateRuntime(): void {
     this.cancelScheduledScan();
 
     if (this.observer) {
@@ -389,8 +420,11 @@ export class FeedFilterController {
       this.observer = null;
     }
 
-    this.win.removeEventListener('yt-navigate-finish', this.boundHandleNav);
-    this.win.removeEventListener('yt-page-data-updated', this.boundHandleNav);
+    if (this.navListenersAttached) {
+      this.navListenersAttached = false;
+      this.win.removeEventListener('yt-navigate-finish', this.boundHandleNav);
+      this.win.removeEventListener('yt-page-data-updated', this.boundHandleNav);
+    }
 
     this.clearAllCardAttributes();
 

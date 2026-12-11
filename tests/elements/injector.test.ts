@@ -58,11 +58,14 @@ describe('Zero-FOUC CSS Injector', () => {
     expect(document.querySelectorAll(`#${ELEMENT_STYLE_ID}`)).toHaveLength(1);
     expect(updated!.textContent).toBe(css2);
 
-    // Empty CSS clears textContent cleanly
-    applyElementCss('', document);
-    expect(styleEl!.textContent).toBe('');
+    // Empty CSS removes <style> node completely (zero-footprint)
+    const cleared = applyElementCss('', document);
+    expect(cleared).toBeNull();
+    expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
 
-    // Removal removes node from DOM
+    // Re-inject and test explicit removeElementCss
+    applyElementCss(css1, document);
+    expect(document.getElementById(ELEMENT_STYLE_ID)).not.toBeNull();
     removeElementCss(document);
     expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
   });
@@ -89,12 +92,37 @@ describe('Zero-FOUC CSS Injector', () => {
     expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
   });
 
+  it('enforces zero-footprint OFF mode (injects zero <style> nodes when disabled or empty)', async () => {
+    const { storage, data } = createMockStorage();
+    const injector = createElementInjector({ doc: document, storage });
+
+    const offSettings = {
+      ...createDefaultElementControllerSettings(),
+      enabled: false,
+      enabledRuleIds: ['comments_entire_section', 'home_shorts_shelf'],
+      homeGridColumns: 4,
+    };
+
+    const compiled = await injector.applySettings(offSettings);
+    expect(compiled).toBe('');
+    expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
+    expect(data[COMPILED_CSS_STORAGE_KEY]).toBe('');
+
+    // Also removes an already-injected style tag when toggled OFF live
+    await injector.applySettings({ ...offSettings, enabled: true });
+    expect(document.getElementById(ELEMENT_STYLE_ID)).not.toBeNull();
+
+    await injector.applySettings(offSettings);
+    expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
+  });
+
   it('supports live config updates, cache sync, and temporary master disable toggle', async () => {
     const { storage, data } = createMockStorage();
     const injector = createElementInjector({ doc: document, storage });
 
     const settings = {
       ...createDefaultElementControllerSettings(),
+      enabled: true,
       enabledRuleIds: ['comments_entire_section', 'player_endscreen_cards'],
     };
 
@@ -104,10 +132,10 @@ describe('Zero-FOUC CSS Injector', () => {
     expect(data[COMPILED_CSS_STORAGE_KEY]).toBe(compiled);
     expect(document.getElementById(ELEMENT_STYLE_ID)?.textContent).toBe(compiled);
 
-    // Temporarily disable without losing compiled rules
+    // Temporarily disable removes <style> node from DOM without losing compiled rules
     injector.setTemporarilyDisabled(true);
     expect(injector.isTemporarilyDisabled()).toBe(true);
-    expect(document.getElementById(ELEMENT_STYLE_ID)?.textContent).toBe('');
+    expect(document.getElementById(ELEMENT_STYLE_ID)).toBeNull();
     expect(injector.getCompiledCss()).toBe(compiled);
 
     // Re-enable restores immediately

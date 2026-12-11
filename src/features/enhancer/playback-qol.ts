@@ -24,6 +24,7 @@ export interface PlaybackQolConfig {
   autoResumeOnTabShow: boolean;
   enableFrameStepper: boolean;
   instantReplaySec: number;
+  shortcutsEnabled?: boolean;
 }
 
 const CONTINUE_WATCHING_RE =
@@ -78,6 +79,7 @@ export class PlaybackQolController {
   private pausedByTabHide = false;
   private dialogObserver: MutationObserver | null = null;
   private lastAutoConfirmMs = 0;
+  private listening = false;
 
   private readonly onPause = (): void => {
     if (!this.video || this.video.ended) {
@@ -164,8 +166,9 @@ export class PlaybackQolController {
       }
     }
 
-    // Instant Replay: Alt+J
+    // Instant Replay: Alt+J (active when shortcuts enabled or frame stepper enabled)
     if (
+      this.config.shortcutsEnabled !== false &&
       this.config.instantReplaySec > 0 &&
       (event.code === 'KeyJ' || event.key.toLowerCase() === 'j')
     ) {
@@ -184,18 +187,54 @@ export class PlaybackQolController {
     this.config = { ...config };
   }
 
-  public start(): void {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, true);
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-    document.addEventListener('visibilitychange', this.onVisibilityChange);
-    this.attachVideo();
+  private hasAnyListenerFeature(): boolean {
+    return (
+      this.config.pauseAutoRewindSec > 0 ||
+      this.config.autoExitFullscreenOnEnd ||
+      this.config.autoPauseOnTabHide ||
+      this.config.enableFrameStepper ||
+      (this.config.shortcutsEnabled !== false && this.config.instantReplaySec > 0)
+    );
+  }
+
+  private syncRuntime(): void {
+    const needsListeners = this.hasAnyListenerFeature();
+    if (needsListeners && !this.listening && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      window.addEventListener('keydown', this.onKeyDown, true);
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      this.listening = true;
+      this.attachVideo();
+    } else if (!needsListeners && this.listening) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', this.onKeyDown, true);
+        window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      }
+      this.listening = false;
+      this.detachVideo();
+    }
     this.syncDialogObserver();
+  }
+
+  private detachVideo(): void {
+    if (!this.video) return;
+    this.video.removeEventListener('pause', this.onPause);
+    this.video.removeEventListener('play', this.onPlay);
+    this.video.removeEventListener('seeking', this.onSeeking);
+    this.video.removeEventListener('ended', this.onEnded);
+    this.video = null;
+  }
+
+  public start(): void {
+    this.syncRuntime();
   }
 
   public updateConfig(next: PlaybackQolConfig): void {
     this.config = { ...next };
-    this.syncDialogObserver();
+    this.syncRuntime();
   }
 
   public stepFrame(direction: 1 | -1, fps = DEFAULT_FRAME_FPS): boolean {
@@ -305,19 +344,16 @@ export class PlaybackQolController {
 
   public destroy(): void {
     this.stopDialogObserver();
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.onKeyDown, true);
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+    if (this.listening) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', this.onKeyDown, true);
+        window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      }
+      this.listening = false;
     }
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', this.onVisibilityChange);
-    }
-    if (this.video) {
-      this.video.removeEventListener('pause', this.onPause);
-      this.video.removeEventListener('play', this.onPlay);
-      this.video.removeEventListener('seeking', this.onSeeking);
-      this.video.removeEventListener('ended', this.onEnded);
-      this.video = null;
-    }
+    this.detachVideo();
   }
 }

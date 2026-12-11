@@ -162,6 +162,7 @@ export class NavigationController {
   private theaterAppliedForVideoId: string | null = null;
   private redirectedChannelBase: string | null = null;
   private prefRetryTimer: number | null = null;
+  private listening = false;
 
   private readonly onNavigateStart = (): void => {
     if (this.checkAndRedirectShorts()) return;
@@ -193,25 +194,71 @@ export class NavigationController {
     this.hooks = hooks;
   }
 
+  private isAnyFeatureActive(): boolean {
+    return (
+      this.config.redirectShortsToWatch ||
+      this.config.autoTheaterMode ||
+      this.config.autoDisableAutoplay ||
+      this.config.singleActiveVideoTab ||
+      (this.config.channelDefaultTab !== undefined && this.config.channelDefaultTab !== 'none')
+    );
+  }
+
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    const needed = this.isAnyFeatureActive();
+    if (needed && !this.listening) {
+      window.addEventListener('yt-navigate-start', this.onNavigateStart);
+      window.addEventListener('yt-navigate-finish', this.onNavigateFinish);
+      window.addEventListener('popstate', this.onPopState);
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      window.removeEventListener('yt-navigate-start', this.onNavigateStart);
+      window.removeEventListener('yt-navigate-finish', this.onNavigateFinish);
+      window.removeEventListener('popstate', this.onPopState);
+      this.listening = false;
+    }
+  }
+
+  private detachVideo(): void {
+    if (!this.video) return;
+    this.video.removeEventListener('play', this.onVideoPlay);
+    this.video = null;
+  }
+
   public start(): void {
     if (typeof window === 'undefined') return;
+    if (!this.isAnyFeatureActive()) return;
 
     if (this.checkAndRedirectShorts()) return;
     if (this.checkAndRedirectChannelLanding()) return;
 
-    window.addEventListener('yt-navigate-start', this.onNavigateStart);
-    window.addEventListener('yt-navigate-finish', this.onNavigateFinish);
-    window.addEventListener('popstate', this.onPopState);
-
-    this.attachVideo();
-    this.applyWatchPreferences();
-    this.schedulePreferenceRetry();
+    this.syncListeners();
+    if (this.config.singleActiveVideoTab) {
+      this.attachVideo();
+    }
+    if (this.config.autoTheaterMode || this.config.autoDisableAutoplay) {
+      this.applyWatchPreferences();
+      this.schedulePreferenceRetry();
+    }
   }
 
   public updateConfig(next: NavigationConfig): void {
     this.config = { ...next };
+    this.syncListeners();
+    if (!this.isAnyFeatureActive()) {
+      if (this.prefRetryTimer !== null) {
+        window.clearTimeout(this.prefRetryTimer);
+        this.prefRetryTimer = null;
+      }
+      this.detachVideo();
+      return;
+    }
     if (this.checkAndRedirectShorts()) return;
     if (this.checkAndRedirectChannelLanding()) return;
+    if (this.config.singleActiveVideoTab) {
+      this.attachVideo();
+    }
     this.applyWatchPreferences();
   }
 
@@ -335,14 +382,12 @@ export class NavigationController {
       window.clearTimeout(this.prefRetryTimer);
       this.prefRetryTimer = null;
     }
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-start', this.onNavigateStart);
       window.removeEventListener('yt-navigate-finish', this.onNavigateFinish);
       window.removeEventListener('popstate', this.onPopState);
+      this.listening = false;
     }
-    if (this.video) {
-      this.video.removeEventListener('play', this.onVideoPlay);
-      this.video = null;
-    }
+    this.detachVideo();
   }
 }

@@ -33,13 +33,14 @@ export function applyElementCss(
     return null;
   }
 
+  const trimmed = css.trim();
   let styleEl = doc.getElementById(ELEMENT_STYLE_ID) as HTMLStyleElement | null;
 
-  if (!css) {
-    if (styleEl) {
-      styleEl.textContent = '';
+  if (!trimmed) {
+    if (styleEl && styleEl.parentNode) {
+      styleEl.parentNode.removeChild(styleEl);
     }
-    return styleEl;
+    return null;
   }
 
   if (!styleEl) {
@@ -53,8 +54,8 @@ export function applyElementCss(
     mountTarget.appendChild(styleEl);
   }
 
-  if (styleEl.textContent !== css) {
-    styleEl.textContent = css;
+  if (styleEl.textContent !== trimmed) {
+    styleEl.textContent = trimmed;
   }
 
   return styleEl;

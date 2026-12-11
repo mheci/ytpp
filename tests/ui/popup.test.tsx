@@ -18,7 +18,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('PopupApp UI', () => {
+describe('PopupApp UI (v2.0.0 Obsidian Precision)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
   let tabMessages: YTPPMessage[];
@@ -39,14 +39,14 @@ describe('PopupApp UI', () => {
     audio: { boostPercent: 120, nightMode: false, monoDownmix: false },
     isChannelWhitelisted: false,
     mediaInfo: {
-      qualityLabel: '1080p60',
-      qualityLevel: 'hd1080',
+      qualityLabel: '2160p60 HDR',
+      qualityLevel: 'hd2160',
       availableQualities: ['hd2160', 'hd1440', 'hd1080', 'hd720'],
       videoCodec: 'VP9',
       audioCodec: 'Opus',
       fps: 60,
       isHdr: true,
-      resolution: '1920x1080',
+      resolution: '3840x2160',
       audioTrackName: 'English (original)',
       audioTrackOriginalForced: true,
     },
@@ -108,7 +108,7 @@ describe('PopupApp UI', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '1.2.0' }),
+        getManifest: () => ({ version: '2.0.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           runtimeMessages.push(msg);
           switch (msg.type) {
@@ -139,6 +139,7 @@ describe('PopupApp UI', () => {
               currentSettings = deepMergeSettings(
                 {
                   elements: {
+                    enabled: msg.enabledRuleIds.length > 0,
                     activePresetId: msg.presetId,
                     enabledRuleIds: msg.enabledRuleIds,
                   },
@@ -150,6 +151,7 @@ describe('PopupApp UI', () => {
               currentSettings = deepMergeSettings(
                 {
                   feedFilters: {
+                    enabled: true,
                     blockedChannels: [...currentSettings.feedFilters.blockedChannels, msg.channel],
                   },
                 },
@@ -217,40 +219,45 @@ describe('PopupApp UI', () => {
     delete (globalThis as unknown as { browser?: unknown }).browser;
   });
 
-  it('renders Quick Controls with active video card, presets, and live mini stats', async () => {
+  it('renders Quick Controls with v2.0 all-OFF onboarding, deduplicated HDR telemetry, Quality/Codec selects, Guards, and presets', async () => {
     render(<PopupApp />, container);
     await flushUi();
 
     expect(container.textContent).toContain('YTPP');
-    expect(container.textContent).toContain('PRISM');
+    expect(container.textContent).toContain('v2.0');
     expect(container.querySelector('svg[aria-label="YTPP Prism Emblem"]')).toBeTruthy();
     expect(container.textContent).toContain('Watch');
+    expect(container.textContent).toContain('All features are OFF by default');
     expect(container.textContent).toContain('Precision Firefox WebExtension Engineering');
-    expect(container.textContent).toContain('1080p60 • VP9 • Opus');
-    expect(container.textContent).toContain('HDR');
-    expect(container.textContent).toContain('Original Audio');
+
+    // Deduplicated HDR telemetry: summary has '2160p60 • VP9 • Opus' (not '2160p60 HDR') + single HDR chip
+    const telemetryBar = container.querySelector('.ytpp-telemetry-bar');
+    const summarySpan = telemetryBar?.querySelector('.ytpp-mono');
+    expect(summarySpan?.textContent).toBe('2160p60 • VP9 • Opus');
+    expect(telemetryBar?.textContent?.match(/HDR/g)?.length).toBe(1);
+    expect(telemetryBar?.textContent).toContain('Original Audio');
+
     expect(container.textContent).toContain('No Stable Vol');
     expect(container.textContent).toContain('No Ambient');
     expect(container.textContent).toContain('No Voice Boost');
     expect(container.textContent).toContain('No Auto-Dub');
     expect(container.textContent).toContain('Clean Focus');
-    expect(container.textContent).toContain('Zen Study');
     expect(container.textContent).toContain('14 · 7m');
 
-    // Toggle "No Auto-Dub" guard pill -> sends UI_SET_PLAYBACK_GUARDS
+    // Under v2.0.0 defaults, Playback Guards start OFF -> clicking No Auto-Dub turns it ON
     const autoDubBtn = Array.from(container.querySelectorAll('.ytpp-guard-pill')).find((b) =>
       b.textContent?.includes('No Auto-Dub'),
     ) as HTMLButtonElement | undefined;
     expect(autoDubBtn).toBeTruthy();
-    expect(autoDubBtn!.getAttribute('aria-pressed')).toBe('true');
+    expect(autoDubBtn!.getAttribute('aria-pressed')).toBe('false');
     autoDubBtn!.click();
     await flushUi();
     expect(
       tabMessages.some(
-        (m) => m.type === 'UI_SET_PLAYBACK_GUARDS' && m.guards.blockAutoDubbed === false,
+        (m) => m.type === 'UI_SET_PLAYBACK_GUARDS' && m.guards.blockAutoDubbed === true,
       ),
     ).toBe(true);
-    expect(currentSettings.enhancer.playbackGuards.blockAutoDubbed).toBe(false);
+    expect(currentSettings.enhancer.playbackGuards.blockAutoDubbed).toBe(true);
 
     // Click 1-click "Block Ch" button -> sends FEED_BLOCK_CHANNEL
     const blockChBtn = Array.from(container.querySelectorAll('button')).find((b) =>
@@ -276,12 +283,11 @@ describe('PopupApp UI', () => {
       tabMessages.some((m) => m.type === 'UI_SET_QUALITY' && m.targetQuality === 'hd2160'),
     ).toBe(true);
 
-    // Click H.264 Codec Lock pill -> sends UI_SET_CODEC and shows reload hint
-    const h264Btn = Array.from(container.querySelectorAll('.ytpp-codec-pill')).find(
-      (b) => b.textContent?.trim() === 'H.264',
-    ) as HTMLButtonElement | undefined;
-    expect(h264Btn).toBeTruthy();
-    h264Btn!.click();
+    // Change Codec Lock dropdown -> sends UI_SET_CODEC and shows reload hint
+    const codecSelect = container.querySelector('#ytpp-popup-codec') as HTMLSelectElement | null;
+    expect(codecSelect).toBeTruthy();
+    codecSelect!.value = 'h264';
+    codecSelect!.dispatchEvent(new Event('change', { bubbles: true }));
     await flushUi();
     expect(tabMessages.some((m) => m.type === 'UI_SET_CODEC' && m.preset === 'h264')).toBe(true);
     expect(container.textContent).toContain('refresh tab');
@@ -319,7 +325,7 @@ describe('PopupApp UI', () => {
     await flushUi();
 
     const shotBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Shot'),
+      b.textContent?.includes('Screenshot'),
     );
     expect(shotBtn).toBeTruthy();
     shotBtn!.click();
@@ -329,7 +335,7 @@ describe('PopupApp UI', () => {
     expect(container.textContent).toContain('Screenshot failed');
   });
 
-  it('switches to Elements tab, searches 120+ rules, and toggles a rule', async () => {
+  it('switches to Elements tab, searches 176 rules, and toggles a rule', async () => {
     render(<PopupApp />, container);
     await flushUi();
 
@@ -354,6 +360,7 @@ describe('PopupApp UI', () => {
     await flushUi();
 
     expect(currentSettings.elements.enabledRuleIds).toContain('player_ambient_mode');
+    expect(currentSettings.elements.enabled).toBe(true);
   });
 
   it('switches to Continue Watching tab and resumes video at exact timestamp', async () => {
@@ -379,7 +386,7 @@ describe('PopupApp UI', () => {
     expect(createdTabs[0]?.url).toBe('https://www.youtube.com/watch?v=abc12345678&t=872s');
   });
 
-  it('switches to SponsorBlock tab and updates category policy and theme', async () => {
+  it('switches to SponsorBlock tab, enables SponsorBlock, updates policy and cycles theme', async () => {
     render(<PopupApp />, container);
     await flushUi();
 
@@ -399,6 +406,13 @@ describe('PopupApp UI', () => {
       el.textContent?.includes('Sponsor'),
     ) as HTMLButtonElement | undefined;
     sbTab!.click();
+    await flushUi();
+
+    // SponsorBlock defaults OFF in v2.0.0 -> enable master first
+    const sbMaster = container.querySelector('#ytpp-popup-sb-master') as HTMLInputElement | null;
+    expect(sbMaster?.checked).toBe(false);
+    sbMaster!.checked = true;
+    sbMaster!.dispatchEvent(new Event('change', { bubbles: true }));
     await flushUi();
 
     const introSelect = container.querySelector('#ytpp-sb-pol-intro') as HTMLSelectElement | null;

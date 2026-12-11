@@ -10,7 +10,9 @@ import {
 } from '@features/ryd/api';
 import { RydBackgroundHandler } from '@features/ryd/background-handler';
 import {
+  RYD_BUTTON_ATTR,
   RYD_COUNT_CLASS,
+  RYD_PILL_ATTR,
   RYD_RATIO_BAR_ID,
   RYD_STYLE_ID,
   RydController,
@@ -234,15 +236,24 @@ describe('RydController (Watch-Page DOM Injection & Teardown)', () => {
     // Fullscreen overlay button remains untouched
     expect(fsDislikeBtn.querySelector(`.${RYD_COUNT_CLASS}`)).toBeNull();
 
-    // Real watch dislike button gets compact count span
+    // Real watch dislike button gets compact count span + auto-width attribute
     const countSpan = realDislikeBtn.querySelector(`.${RYD_COUNT_CLASS}`);
     expect(countSpan).not.toBeNull();
     expect(countSpan?.textContent).toBe('500');
+    expect(realDislikeBtn.getAttribute(RYD_BUTTON_ATTR)).toBe('true');
+
+    // Scoped style widens ONLY the marked watch dislike button and keeps ratio bar non-blocking
+    const styleEl = document.getElementById(RYD_STYLE_ID);
+    expect(styleEl?.textContent).toContain(`button[${RYD_BUTTON_ATTR}="true"]`);
+    expect(styleEl?.textContent).toContain('width: auto !important');
+    expect(styleEl?.textContent).toContain('min-width: 52px !important');
+    expect(styleEl?.textContent).toContain('pointer-events: none');
 
     // Ratio bar injected beneath segmented pill with exact tooltip
     const bar = document.getElementById(RYD_RATIO_BAR_ID);
     expect(bar).not.toBeNull();
     expect(bar?.parentElement).toBe(pill);
+    expect(pill.getAttribute(RYD_PILL_ATTR)).toBe('true');
     expect(bar?.title).toBe('9,500 / 500 (95.0% liked)');
     const fill = bar?.querySelector('.ytpp-ryd-ratio-fill') as HTMLElement | null;
     expect(fill?.style.width).toBe('95.00%');
@@ -250,12 +261,15 @@ describe('RydController (Watch-Page DOM Injection & Teardown)', () => {
     // Toggling showRatioBar: false removes ratio bar while preserving count
     controller.updateSettings({ enabled: true, showRatioBar: false });
     expect(document.getElementById(RYD_RATIO_BAR_ID)).toBeNull();
+    expect(pill.hasAttribute(RYD_PILL_ATTR)).toBe(false);
     expect(realDislikeBtn.querySelector(`.${RYD_COUNT_CLASS}`)?.textContent).toBe('500');
 
-    // Toggling enabled: false cleans up count span too
+    // Toggling enabled: false cleans up count span, button attr, AND style tag (zero footprint)
     controller.updateSettings({ enabled: false, showRatioBar: true });
     expect(realDislikeBtn.querySelector(`.${RYD_COUNT_CLASS}`)).toBeNull();
+    expect(realDislikeBtn.hasAttribute(RYD_BUTTON_ATTR)).toBe(false);
     expect(document.getElementById(RYD_RATIO_BAR_ID)).toBeNull();
+    expect(document.getElementById(RYD_STYLE_ID)).toBeNull();
 
     // Re-enabling restores count & ratio bar cleanly
     controller.updateSettings({ enabled: true, showRatioBar: true });
@@ -323,6 +337,34 @@ describe('RydController (Watch-Page DOM Injection & Teardown)', () => {
       expect(btn.querySelector(`.${RYD_COUNT_CLASS}`)?.textContent).toBe('250');
     });
     expect(document.getElementById(RYD_RATIO_BAR_ID)).not.toBeNull();
+
+    controller.destroy();
+  });
+
+  it('maintains strict zero-footprint when disabled (0 styles, 0 DOM nodes, 0 network calls)', async () => {
+    const watchMeta = document.createElement('ytd-watch-metadata');
+    const pill = document.createElement('yt-segmented-like-dislike-button-view-model');
+    const model = document.createElement('dislike-button-view-model');
+    const btn = document.createElement('button');
+    model.appendChild(btn);
+    pill.appendChild(model);
+    watchMeta.appendChild(pill);
+    document.body.appendChild(watchMeta);
+
+    const fetchVotes = vi.fn<RydTransport['fetchVotes']>(async () => makeVoteData());
+    const controller = new RydController({
+      settings: { enabled: false, showRatioBar: false },
+      transport: { fetchVotes },
+    });
+
+    await controller.loadVideo('dQw4w9WgXcQ');
+
+    expect(fetchVotes).not.toHaveBeenCalled();
+    expect(document.getElementById(RYD_STYLE_ID)).toBeNull();
+    expect(document.querySelector(`.${RYD_COUNT_CLASS}`)).toBeNull();
+    expect(document.getElementById(RYD_RATIO_BAR_ID)).toBeNull();
+    expect(btn.hasAttribute(RYD_BUTTON_ATTR)).toBe(false);
+    expect(pill.hasAttribute(RYD_PILL_ATTR)).toBe(false);
 
     controller.destroy();
   });

@@ -113,13 +113,19 @@ describe('ElementPicker Interactive Shadow DOM HUD', () => {
     expect(picker.isActive()).toBe(true);
     const host = document.getElementById(ELEMENT_PICKER_HOST_ID);
     expect(host).not.toBeNull();
+    expect(host!.style.getPropertyValue('pointer-events')).toBe('none');
     expect(host!.shadowRoot).not.toBeNull();
     expect(host!.shadowRoot!.querySelector('.ytpp-picker-hud')).not.toBeNull();
+    const shadowStyle = host!.shadowRoot!.querySelector('style')?.textContent ?? '';
+    expect(shadowStyle).toContain('pointer-events: none !important;');
+    expect(shadowStyle).toContain('#ff2d46');
+    expect(shadowStyle).toContain('rgba(17, 19, 25');
 
-    // Escape exits cleanly
+    // Escape exits cleanly and leaves zero DOM nodes behind
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(picker.isActive()).toBe(false);
     expect(document.getElementById(ELEMENT_PICKER_HOST_ID)).toBeNull();
+    expect(document.querySelectorAll('[data-ytpp-shadow-host]')).toHaveLength(0);
     expect(onStop).toHaveBeenCalledTimes(1);
 
     // Start again and exit via right-click

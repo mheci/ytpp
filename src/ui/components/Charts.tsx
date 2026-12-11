@@ -114,7 +114,7 @@ export function WatchTimeBarChart({ daily, days }: WatchTimeBarChartProps): JSX.
                     ? 'var(--ytpp-surface-hover)'
                     : isSelected
                       ? 'var(--ytpp-accent)'
-                      : 'var(--ytpp-indigo)'
+                      : 'var(--ytpp-accent-border)'
                 }
                 tabIndex={0}
                 role="button"
@@ -185,7 +185,7 @@ export function TopChannelsChart({ channels }: { channels: ChannelAnalytics[] })
               </span>
             </div>
             <div class="ytpp-progress">
-              <div class="ytpp-progress-fill ytpp-progress-fill-indigo" style={{ width: `${pct}%` }} />
+              <div class="ytpp-progress-fill" style={{ width: `${pct}%` }} />
             </div>
           </div>
         );

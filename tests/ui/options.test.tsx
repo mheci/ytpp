@@ -19,7 +19,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('OptionsApp Dashboard UI', () => {
+describe('OptionsApp Dashboard UI (v2.0.0 Obsidian Precision)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
 
@@ -117,7 +117,7 @@ describe('OptionsApp Dashboard UI', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '1.2.0' }),
+        getManifest: () => ({ version: '2.0.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           switch (msg.type) {
             case 'SETTINGS_GET':
@@ -144,6 +144,7 @@ describe('OptionsApp Dashboard UI', () => {
               currentSettings = deepMergeSettings(
                 {
                   elements: {
+                    enabled: msg.enabledRuleIds.length > 0,
                     activePresetId: msg.presetId,
                     enabledRuleIds: msg.enabledRuleIds,
                   },
@@ -185,15 +186,30 @@ describe('OptionsApp Dashboard UI', () => {
     btn!.click();
   }
 
-  it('renders Overview & Watch Analytics with KPIs, SVG bar chart, top channels, and theme switching', async () => {
+  it('renders 7 sidebar views, single Theme Switcher, Overview KPIs, Module Power Grid, and SVG charts', async () => {
     render(<OptionsApp />, container);
     await flushUi();
 
+    // Exactly 7 focused sidebar views and ONLY ONE Theme Switcher (zero duplicate in sidebar!)
+    expect(container.querySelectorAll('.ytpp-nav-item').length).toBe(7);
+    expect(container.querySelectorAll('[aria-label="Color theme"]').length).toBe(1);
+
     expect(container.textContent).toContain('Overview & Watch Analytics');
+    expect(container.textContent).toContain('Module Power Grid');
+    expect(container.textContent).toContain('0/8 enabled');
     expect(container.textContent).toContain('3h 30m');
     expect(container.textContent).toContain('Mozilla Crafts');
     expect(container.querySelector('svg.ytpp-chart-svg')).toBeTruthy();
     expect(container.querySelectorAll('rect.ytpp-chart-bar').length).toBe(14);
+
+    // Enable Watch History directly from the Module Power Grid
+    const powerHist = container.querySelector('#power-history') as HTMLInputElement | null;
+    expect(powerHist?.checked).toBe(false);
+    powerHist!.checked = true;
+    powerHist!.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.history.enabled).toBe(true);
+    expect(container.textContent).toContain('1/8 enabled');
 
     // Switch chart to 30 Days
     const thirtyBtn = Array.from(container.querySelectorAll('button')).find(
@@ -256,13 +272,14 @@ describe('OptionsApp Dashboard UI', () => {
     expect(container.textContent).toContain('must be a valid HTTPS URL');
   });
 
-  it('filters Element Controller catalog and rejects malicious CSS selectors live', async () => {
+  it('renders Elements 6-preset grid, searches 176 rules, validates CSS, and renders dedicated Feed Filters view', async () => {
     render(<OptionsApp />, container);
     await flushUi();
 
-    clickNav('Element Controller');
+    clickNav('Elements');
     await flushUi();
 
+    expect(container.querySelectorAll('.ytpp-preset-card').length).toBe(6);
     expect(container.textContent).toContain('Clean Focus');
     expect(container.textContent).toContain('Theater Cinema');
 
@@ -286,7 +303,10 @@ describe('OptionsApp Dashboard UI', () => {
     await flushUi();
     expect(container.textContent).toContain('Valid selector:');
 
-    // Feed Content Filters: add blocked channel, add keyword, toggle Hide Live Streams
+    // Switch to dedicated Feed Filters view
+    clickNav('Feed Filters');
+    await flushUi();
+
     expect(container.textContent).toContain('Feed Content Filters');
     const chInput = container.querySelector('#ytpp-ff-channel-input') as HTMLInputElement;
     chInput.value = '@spamchannel';
@@ -303,7 +323,7 @@ describe('OptionsApp Dashboard UI', () => {
     ).toBe(true);
 
     const kwInput = container.querySelector('#ytpp-ff-kw-input') as HTMLInputElement;
-    kwInput.value = 'clickbait';
+    kwInput.value = '/clickbait/i';
     kwInput.dispatchEvent(new Event('input', { bubbles: true }));
     await flushUi();
     const addKwBtn = Array.from(container.querySelectorAll('button')).find(
@@ -312,7 +332,8 @@ describe('OptionsApp Dashboard UI', () => {
     expect(addKwBtn).toBeTruthy();
     addKwBtn!.click();
     await flushUi();
-    expect(currentSettings.feedFilters.blockedKeywords).toContain('clickbait');
+    expect(currentSettings.feedFilters.blockedKeywords).toContain('/clickbait/i');
+    expect(container.querySelector('.ytpp-kw-chip')?.textContent).toContain('/clickbait/i');
 
     const hideLiveToggle = container.querySelector('#ytpp-ff-live') as HTMLInputElement;
     hideLiveToggle.checked = true;
@@ -321,7 +342,7 @@ describe('OptionsApp Dashboard UI', () => {
     expect(currentSettings.feedFilters.hideLiveStreams).toBe(true);
   });
 
-  it('renders Power Enhancer with Quality & Codec Lock safety guard and Backup Prism brand card', async () => {
+  it('renders Playback & Guards with Quality/Codec safety guard, v2.0 defaults OFF, and Backup Turn Off All Features', async () => {
     currentSettings = deepMergeSettings(
       {
         enhancer: {
@@ -341,7 +362,7 @@ describe('OptionsApp Dashboard UI', () => {
     expect(container.textContent).toContain('PRISM');
     expect(container.querySelector('svg[aria-label="YTPP Prism Emblem"]')).toBeTruthy();
 
-    clickNav('Power Enhancer');
+    clickNav('Playback & Guards');
     await flushUi();
     expect(container.textContent).toContain('Playback Quality Lock');
     expect(container.textContent).toContain('Video Codec Lock');
@@ -354,44 +375,21 @@ describe('OptionsApp Dashboard UI', () => {
     expect(container.textContent).toContain('Saved Per-Channel Quality Overrides (1)');
     expect(container.textContent).toContain('UCmozcrafts');
 
-    // Toggle Block Stable Volume off and verify settings update
+    // Under v2.0.0 defaults, all 4 Playback Guards start OFF -> toggling ON works
     const stableVolToggle = container.querySelector('#ytpp-guard-stable-vol') as HTMLInputElement | null;
-    expect(stableVolToggle?.checked).toBe(true);
-    stableVolToggle!.checked = false;
+    expect(stableVolToggle?.checked).toBe(false);
+    stableVolToggle!.checked = true;
     stableVolToggle!.dispatchEvent(new Event('change', { bubbles: true }));
     await flushUi();
-    expect(currentSettings.enhancer.playbackGuards.disableStableVolume).toBe(false);
+    expect(currentSettings.enhancer.playbackGuards.disableStableVolume).toBe(true);
 
-    // Toggle Block Voice Boost off and verify settings update
-    const voiceBoostToggle = container.querySelector('#ytpp-guard-voice-boost') as HTMLInputElement | null;
-    expect(voiceBoostToggle?.checked).toBe(true);
-    voiceBoostToggle!.checked = false;
-    voiceBoostToggle!.dispatchEvent(new Event('change', { bubbles: true }));
-    await flushUi();
-    expect(currentSettings.enhancer.playbackGuards.disableVoiceBoost).toBe(false);
-    expect(container.textContent).toContain('Playback Speed Engine');
-    expect(container.textContent).toContain('Web Audio Studio');
-    expect(container.textContent).toContain('De-Clickbait Studio');
-    expect(container.textContent).toContain('Return YouTube Dislike (RYD)');
-    expect(container.textContent).toContain('Mouse-Wheel Player Controls');
-    expect(container.textContent).toContain('Privacy Link Hygiene');
-    expect(container.textContent).toContain('Playback Quality-of-Life');
-    expect(container.textContent).toContain('Alt + K');
-    expect(container.textContent).toContain('Alt + [ / ] / \\');
-    expect(container.textContent).toContain('Alt + , / .');
-    expect(container.textContent).toContain('Alt + J');
-    expect(container.textContent).toContain('Alt + B');
-    expect(container.textContent).toContain('Alt + Shift + E');
-    expect(container.textContent).not.toContain('Shift + S');
-    expect(container.textContent).not.toContain('Backspace');
-
-    // Toggle RYD off and Channel Default Tab -> videos
+    // Toggle RYD ON and Channel Default Tab -> videos
     const rydToggle = container.querySelector('#ytpp-ryd-enabled') as HTMLInputElement;
-    expect(rydToggle.checked).toBe(true);
-    rydToggle.checked = false;
+    expect(rydToggle.checked).toBe(false);
+    rydToggle.checked = true;
     rydToggle.dispatchEvent(new Event('change', { bubbles: true }));
     await flushUi();
-    expect(currentSettings.enhancer.ryd.enabled).toBe(false);
+    expect(currentSettings.enhancer.ryd.enabled).toBe(true);
 
     const chTabSelect = container.querySelector('#ytpp-qol-chtab') as HTMLSelectElement;
     chTabSelect.value = 'videos';
@@ -414,22 +412,27 @@ describe('OptionsApp Dashboard UI', () => {
     expect(h264Switch?.disabled).toBe(true);
     expect(container.textContent).toContain('Safety Guard Active');
 
-    // Remove per-channel quality override
-    const removeChannelQualityBtn = container.querySelector(
-      'button[aria-label="Remove quality override for UCmozcrafts"]',
-    ) as HTMLButtonElement | null;
-    expect(removeChannelQualityBtn).toBeTruthy();
-    removeChannelQualityBtn!.click();
-    await flushUi();
-    expect(currentSettings.enhancer.quality.channelQualities.UCmozcrafts).toBeUndefined();
-
-    clickNav('Backup');
+    // Verify Backup & Privacy v2.0.0 + Turn Off All Features button
+    clickNav('Backup & Privacy');
     await flushUi();
     expect(container.textContent).toContain('YTPP — Prism for YouTube');
-    expect(container.textContent).toContain('v1.2.0');
+    expect(container.textContent).toContain('v2.0.0');
     expect(container.querySelector('a[href="https://github.com/mheci/ytpp"]')).toBeTruthy();
-    expect(container.textContent).toContain('Privacy & Security Manifesto');
-    expect(container.textContent).toContain('Zero Telemetry');
-    expect(container.textContent).toContain('Export Full Backup (JSON)');
+    expect(container.textContent).toContain('Turn Off All Features');
+
+    const turnOffBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Turn Off All Features',
+    );
+    turnOffBtn!.click();
+    await flushUi();
+    const confirmOffBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirm Turn Off All',
+    );
+    confirmOffBtn!.click();
+    await flushUi();
+
+    expect(currentSettings.enhancer.ryd.enabled).toBe(false);
+    expect(currentSettings.enhancer.codec.enabled).toBe(false);
+    expect(currentSettings.enhancer.playbackGuards.disableStableVolume).toBe(false);
   });
 });

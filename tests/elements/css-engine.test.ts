@@ -120,6 +120,7 @@ describe('compileElementCss', () => {
   it('compiles hide, blur, dim, custom, and companion rules into one stylesheet', () => {
     const settings = {
       ...createDefaultElementControllerSettings(),
+      enabled: true,
       enabledRuleIds: [
         'comments_entire_section',
         'home_thumbnails_blur',
@@ -147,6 +148,7 @@ describe('compileElementCss', () => {
 
     const settings = {
       ...createDefaultElementControllerSettings(),
+      enabled: true,
       enabledRuleIds: ['sidebar_shorts_link', 'shorts_nav_tabs'],
       customRules: [
         validRule.rule,
@@ -183,6 +185,7 @@ describe('compileElementCss', () => {
     for (const cols of [3, 4, 5, 6] as const) {
       const settings = {
         ...createDefaultElementControllerSettings(),
+        enabled: true,
         homeGridColumns: cols,
       };
       const css = compileElementCss(settings);

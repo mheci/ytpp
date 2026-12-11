@@ -6,17 +6,27 @@ import { isValidVideoId } from '@shared/youtube';
 export const RYD_STYLE_ID = 'ytpp-ryd-style';
 export const RYD_COUNT_CLASS = 'ytpp-ryd-count';
 export const RYD_RATIO_BAR_ID = 'ytpp-ryd-ratio-bar';
+export const RYD_BUTTON_ATTR = 'data-ytpp-ryd-btn';
+export const RYD_PILL_ATTR = 'data-ytpp-ryd-pill';
 
 const RYD_STYLES = `
+button[${RYD_BUTTON_ATTR}="true"] {
+  width: auto !important;
+  min-width: 52px !important;
+  padding-inline: 12px !important;
+  gap: 6px !important;
+}
+
 .${RYD_COUNT_CLASS} {
-  margin-left: 6px;
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
 }
 
+[${RYD_PILL_ATTR}="true"],
 yt-segmented-like-dislike-button-view-model:has(#${RYD_RATIO_BAR_ID}),
 ytd-segmented-like-dislike-button-renderer:has(#${RYD_RATIO_BAR_ID}),
 segmented-like-dislike-button-view-model:has(#${RYD_RATIO_BAR_ID}) {
@@ -25,15 +35,15 @@ segmented-like-dislike-button-view-model:has(#${RYD_RATIO_BAR_ID}) {
 
 #${RYD_RATIO_BAR_ID} {
   position: absolute;
-  left: 6px;
-  right: 6px;
+  left: 8px;
+  right: 8px;
   bottom: -5px;
   height: 2.5px;
   border-radius: 999px;
   background: rgba(144, 144, 144, 0.35);
   overflow: hidden;
   display: flex;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 #${RYD_RATIO_BAR_ID} .ytpp-ryd-ratio-fill {
@@ -171,6 +181,7 @@ export function createRydBackgroundTransport(): RydTransport {
 /**
  * Watch-page controller for Return YouTube Dislike (RYD).
  * Injects compact dislike counts and an optional Like/Dislike ratio bar using strictly safe DOM APIs.
+ * Maintains strict zero-footprint (0 styles, 0 DOM nodes, 0 observers, 0 fetches) when disabled.
  */
 export class RydController {
   private readonly doc: Document;
@@ -197,8 +208,9 @@ export class RydController {
     this.settings = { ...settings };
 
     if (!this.settings.enabled) {
-      this.clearInjectedDom();
       this.stopDomObserver();
+      this.clearInjectedDom();
+      this.removeStyles();
       return;
     }
 
@@ -225,16 +237,20 @@ export class RydController {
       this.currentVideoId = null;
       this.currentData = null;
       this.clearInjectedDom();
+      this.removeStyles();
       return;
     }
 
     this.currentVideoId = videoId;
     this.currentData = null;
-    this.clearInjectedDom();
 
     if (!this.settings.enabled) {
+      this.clearInjectedDom();
+      this.removeStyles();
       return;
     }
+
+    this.clearInjectedDom();
 
     const data = await this.transport.fetchVotes(videoId);
     if (gen !== this.loadGeneration || !this.settings.enabled) {
@@ -259,10 +275,7 @@ export class RydController {
 
   destroy(): void {
     this.clear();
-    const style = this.doc.getElementById(RYD_STYLE_ID);
-    if (style && style.parentNode) {
-      style.parentNode.removeChild(style);
-    }
+    this.removeStyles();
   }
 
   private renderOrWait(data: RydVoteData, gen: number): void {
@@ -303,8 +316,12 @@ export class RydController {
 
     this.ensureStyles();
 
+    // Mark button so scoped CSS expands icon-only button width without clipping the count
+    dislikeBtn.setAttribute(RYD_BUTTON_ATTR, 'true');
+
     // Inject or update dislike count span cleanly inside the Dislike button
     const formatted = formatCompactCount(data.dislikes);
+    const tooltip = formatRatioTooltip(data.likes, data.dislikes);
     let countSpan = dislikeBtn.querySelector<HTMLSpanElement>(`.${RYD_COUNT_CLASS}`);
     if (!countSpan) {
       countSpan = this.doc.createElement('span');
@@ -313,7 +330,7 @@ export class RydController {
       dislikeBtn.appendChild(countSpan);
     }
     countSpan.textContent = formatted;
-    countSpan.title = `${data.dislikes.toLocaleString('en-US')} dislikes`;
+    countSpan.title = tooltip;
 
     // Inject or remove the Like/Dislike ratio bar
     const existingBar = this.doc.getElementById(RYD_RATIO_BAR_ID);
@@ -321,6 +338,7 @@ export class RydController {
       if (existingBar && existingBar.parentNode) {
         existingBar.parentNode.removeChild(existingBar);
       }
+      this.clearPillAttrs();
       return true;
     }
 
@@ -329,8 +347,10 @@ export class RydController {
       return true;
     }
 
+    this.clearPillAttrs();
+    pillContainer.setAttribute(RYD_PILL_ATTR, 'true');
+
     const { likePercent } = computeLikeRatio(data.likes, data.dislikes);
-    const tooltip = formatRatioTooltip(data.likes, data.dislikes);
 
     let bar = existingBar;
     let fill: HTMLDivElement | null = null;
@@ -372,6 +392,20 @@ export class RydController {
     (this.doc.head ?? this.doc.documentElement).appendChild(style);
   }
 
+  private removeStyles(): void {
+    const style = this.doc.getElementById(RYD_STYLE_ID);
+    if (style && style.parentNode) {
+      style.parentNode.removeChild(style);
+    }
+  }
+
+  private clearPillAttrs(): void {
+    const markedPills = this.doc.querySelectorAll(`[${RYD_PILL_ATTR}]`);
+    for (const node of markedPills) {
+      node.removeAttribute(RYD_PILL_ATTR);
+    }
+  }
+
   private clearInjectedDom(): void {
     const counts = this.doc.querySelectorAll(`.${RYD_COUNT_CLASS}`);
     for (const node of counts) {
@@ -379,6 +413,13 @@ export class RydController {
         node.parentNode.removeChild(node);
       }
     }
+
+    const markedBtns = this.doc.querySelectorAll(`[${RYD_BUTTON_ATTR}]`);
+    for (const node of markedBtns) {
+      node.removeAttribute(RYD_BUTTON_ATTR);
+    }
+
+    this.clearPillAttrs();
 
     const bar = this.doc.getElementById(RYD_RATIO_BAR_ID);
     if (bar && bar.parentNode) {

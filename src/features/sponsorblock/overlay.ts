@@ -16,7 +16,7 @@ const OVERLAY_STYLES = `
 :host {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  pointer-events: none !important;
   z-index: 65;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -24,12 +24,12 @@ const OVERLAY_STYLES = `
 .ytpp-sb-stack {
   position: absolute;
   right: 16px;
-  bottom: 68px;
+  bottom: 72px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  pointer-events: none;
+  pointer-events: none !important;
   max-width: min(380px, calc(100% - 32px));
 }
 
@@ -40,20 +40,20 @@ const OVERLAY_STYLES = `
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 12px;
-  background: rgba(16, 17, 22, 0.92);
+  border-radius: 10px;
+  background: rgba(17, 19, 25, 0.94);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: #f8fafc;
   font-size: 13px;
   line-height: 1.3;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   pointer-events: auto;
 }
 
 .ytpp-sb-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   flex-shrink: 0;
 }
@@ -67,6 +67,7 @@ const OVERLAY_STYLES = `
 
 .ytpp-sb-title {
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -74,7 +75,7 @@ const OVERLAY_STYLES = `
 
 .ytpp-sb-sub {
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #94a3b8;
   font-variant-numeric: tabular-nums;
 }
 
@@ -87,8 +88,8 @@ const OVERLAY_STYLES = `
 
 .ytpp-sb-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
   color: #f8fafc;
   border-radius: 8px;
   padding: 5px 9px;
@@ -102,8 +103,8 @@ const OVERLAY_STYLES = `
 }
 
 .ytpp-sb-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .ytpp-sb-btn:active {
@@ -111,13 +112,14 @@ const OVERLAY_STYLES = `
 }
 
 .ytpp-sb-btn--primary {
-  background: #2563eb;
-  border-color: #3b82f6;
+  background: #ff2d46;
+  border-color: #ff2d46;
   color: #ffffff;
 }
 
 .ytpp-sb-btn--primary:hover {
-  background: #1d4ed8;
+  background: #e11d38;
+  border-color: #e11d38;
 }
 
 .ytpp-sb-btn--icon {
@@ -125,23 +127,23 @@ const OVERLAY_STYLES = `
 }
 
 .ytpp-sb-btn--voted-up {
-  background: rgba(34, 197, 94, 0.25);
-  border-color: #22c55e;
-  color: #86efac;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #6ee7b7;
 }
 
 .ytpp-sb-btn--voted-down {
-  background: rgba(239, 68, 68, 0.25);
-  border-color: #ef4444;
-  color: #fca5a5;
+  background: rgba(255, 45, 70, 0.2);
+  border-color: #ff2d46;
+  color: #fda4af;
 }
 
 .ytpp-sb-countdown {
   position: absolute;
   left: 0;
   bottom: 0;
-  height: 2.5px;
-  background: rgba(255, 255, 255, 0.55);
+  height: 2px;
+  background: #ff2d46;
   width: 100%;
   transform-origin: left center;
 }
@@ -155,6 +157,7 @@ const FULL_LABEL_STYLES = `
   gap: 6px;
   margin-left: 8px;
   vertical-align: middle;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -164,8 +167,8 @@ const FULL_LABEL_STYLES = `
   gap: 6px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(24, 24, 30, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #111319;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: #f8fafc;
   font-size: 12px;
   font-weight: 600;
@@ -244,6 +247,9 @@ export class SponsorBlockOverlay {
       {
         className: 'ytpp-sb-overlay-host',
         attrs: { 'data-ytpp-sb-overlay': 'true' },
+        styles: {
+          pointerEvents: 'none',
+        },
       },
       [],
       this.doc,
@@ -596,6 +602,7 @@ export class SponsorBlockOverlay {
       {
         className: 'ytpp-sb-full-label-host',
         attrs: { 'data-ytpp-sb-full-labels': 'true' },
+        styles: { pointerEvents: 'none' },
       },
       [],
       this.doc,
@@ -645,6 +652,10 @@ export class SponsorBlockOverlay {
 
   isCountdownPaused(): boolean {
     return this.countdownPaused;
+  }
+
+  getHostElement(): HTMLDivElement | null {
+    return this.host;
   }
 
   getShadowRoot(): ShadowRoot | null {

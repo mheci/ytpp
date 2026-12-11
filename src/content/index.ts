@@ -1,11 +1,13 @@
 /**
  * YTPP Main Content Script (`run_at: "document_idle"`).
  *
- * Orchestrates all 4 YTPP engines on YouTube with full SPA navigation support,
- * live settings hot-reloading, runtime message handling, and zero memory leaks.
+ * Orchestrates all YTPP engines on YouTube with strict zero-footprint OFF mode
+ * (when all features are OFF by default in v2.0.0, zero DOM elements, styles,
+ * observers, or network requests are created), full SPA navigation support,
+ * live `onSettingsChanged` hot-reloading, and clean teardown.
  */
 
-import { createElementInjector } from '@features/elements/injector';
+import { createElementInjector, removeElementCss } from '@features/elements/injector';
 import { ElementPicker } from '@features/elements/picker';
 import { BUILT_IN_PRESETS } from '@features/elements/presets';
 import { createEnhancerSuite } from '@features/enhancer/index';
@@ -18,6 +20,7 @@ import {
   type SponsorBlockTransport,
 } from '@features/sponsorblock/controller';
 import { getBrowser } from '@shared/browser';
+import { createDefaultSettings } from '@shared/defaults';
 import {
   errorResponse,
   isYTPPMessage,
@@ -44,6 +47,39 @@ declare global {
 function isPrivateBrowsingContext(): boolean {
   const api = getBrowser();
   return Boolean(api?.extension?.inIncognitoContext);
+}
+
+function isKillSwitched(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('ytpp');
+    if (param === 'off') {
+      window.sessionStorage.setItem('ytpp_disabled', '1');
+      return true;
+    }
+    if (param === 'on') {
+      window.sessionStorage.removeItem('ytpp_disabled');
+      return false;
+    }
+    return window.sessionStorage.getItem('ytpp_disabled') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * When the master extension switch (`settings.enabled`) is OFF, returns a safe
+ * all-disabled projection so every controller immediately goes zero-footprint.
+ */
+function resolveEffectiveSettings(raw: YTPPSettings): YTPPSettings {
+  if (raw.enabled) {
+    return raw;
+  }
+  const off = createDefaultSettings();
+  return {
+    ...off,
+    enabled: false,
+    uiTheme: raw.uiTheme,
+  };
 }
 
 function createUnifiedSponsorBlockTransport(): SponsorBlockTransport {
@@ -83,7 +119,6 @@ function createUnifiedSponsorBlockTransport(): SponsorBlockTransport {
       return res.ok ? { ok: true, data: res.data.ok } : { ok: false, error: res.error };
     },
     async recordSkip(category, savedSec) {
-      // Background handles SB_RECORD_SKIP and mirrors savedSec into History dailyStats atomically
       await sendMessage({ type: 'SB_RECORD_SKIP', category, savedSec });
     },
   };
@@ -124,40 +159,31 @@ function waitForVideoAndPlayer(
   });
 }
 
-function isKillSwitched(): boolean {
-  try {
-    const param = new URLSearchParams(window.location.search).get('ytpp');
-    if (param === 'off') {
-      window.sessionStorage.setItem('ytpp_disabled', '1');
-      return true;
-    }
-    if (param === 'on') {
-      window.sessionStorage.removeItem('ytpp_disabled');
-      return false;
-    }
-    return window.sessionStorage.getItem('ytpp_disabled') === '1';
-  } catch {
-    return false;
-  }
-}
-
 async function initContentApp(): Promise<void> {
   if (isKillSwitched() || window.__ytppContentBootstrapped) {
     return;
   }
   window.__ytppContentBootstrapped = true;
 
-  let settings: YTPPSettings = await loadSettings();
+  let rawSettings: YTPPSettings = await loadSettings();
+  let settings: YTPPSettings = resolveEffectiveSettings(rawSettings);
   const inPrivateWindow = isPrivateBrowsingContext();
 
   const shouldPauseHistory = (s: YTPPSettings): boolean =>
-    !s.history.enabled || s.history.trackingPaused || (inPrivateWindow && s.history.incognitoPause);
+    !s.enabled ||
+    !s.history.enabled ||
+    s.history.trackingPaused ||
+    (inPrivateWindow && s.history.incognitoPause);
 
   // ---------------------------------------------------------------------------
-  // 1. Element Controller (Injector + Visual Picker)
+  // 1. Element Controller (Injector + Visual Picker) — zero-footprint when OFF
   // ---------------------------------------------------------------------------
   const elementInjector = createElementInjector();
-  await elementInjector.applySettings(settings.elements, true);
+  if (settings.elements.enabled) {
+    await elementInjector.applySettings(settings.elements, true);
+  } else {
+    removeElementCss();
+  }
 
   const elementPicker = new ElementPicker({
     onPick: async (rule) => {
@@ -171,21 +197,23 @@ async function initContentApp(): Promise<void> {
         },
       });
       if (res.ok) {
-        const exists = settings.elements.customRules.some((r) => r.id === res.data.id);
-        settings = {
-          ...settings,
+        const exists = rawSettings.elements.customRules.some((r) => r.id === res.data.id);
+        rawSettings = {
+          ...rawSettings,
           elements: {
-            ...settings.elements,
+            ...rawSettings.elements,
+            enabled: true,
             customRules: exists
-              ? settings.elements.customRules.map((r) => (r.id === res.data.id ? res.data : r))
-              : [...settings.elements.customRules, res.data],
+              ? rawSettings.elements.customRules.map((r) => (r.id === res.data.id ? res.data : r))
+              : [...rawSettings.elements.customRules, res.data],
           },
         };
+        settings = resolveEffectiveSettings(rawSettings);
         await elementInjector.applySettings(settings.elements, false);
       }
     },
     onUndo: async (undoneRule) => {
-      const remaining = settings.elements.customRules.filter(
+      const remaining = rawSettings.elements.customRules.filter(
         (r) => r.selector !== undoneRule.selector,
       );
       const res = await sendMessage({
@@ -193,12 +221,15 @@ async function initContentApp(): Promise<void> {
         patch: { elements: { customRules: remaining } },
       });
       if (res.ok) {
-        settings = res.data;
+        rawSettings = res.data;
+        settings = resolveEffectiveSettings(rawSettings);
         await elementInjector.applySettings(settings.elements, false);
       }
     },
   });
-  elementPicker.bindShortcut();
+  if (settings.elements.enabled) {
+    elementPicker.bindShortcut();
+  }
 
   // ---------------------------------------------------------------------------
   // 2. Session History Tracker & Smart Resume Controller
@@ -209,14 +240,20 @@ async function initContentApp(): Promise<void> {
   let lastLoadedSbVideoId: string | null = null;
   let navGeneration = 0;
 
+  let historyTrackerStarted = false;
   const historyTracker = new WatchTimeTracker({
+    enabled: settings.history.enabled,
     paused: shouldPauseHistory(settings),
     trackShorts: !settings.enhancer.redirectShortsToWatch,
     onFlush: async (payload) => {
+      if (!settings.enabled || !settings.history.enabled) return;
       await sendMessage({ type: 'HISTORY_RECORD_PROGRESS', payload });
     },
   });
-  historyTracker.start();
+  if (settings.history.enabled) {
+    historyTracker.start();
+    historyTrackerStarted = true;
+  }
 
   // ---------------------------------------------------------------------------
   // 3. SponsorBlock, Return YouTube Dislike & Feed Content Filters
@@ -230,10 +267,14 @@ async function initContentApp(): Promise<void> {
     settings: settings.enhancer.ryd,
   });
 
+  let feedFiltersStarted = false;
   const feedFilters = new FeedFilterController({
     settings: settings.feedFilters,
   });
-  feedFilters.start();
+  if (settings.feedFilters.enabled) {
+    feedFilters.start();
+    feedFiltersStarted = true;
+  }
 
   // ---------------------------------------------------------------------------
   // 4. Power Enhancer Suite
@@ -247,7 +288,7 @@ async function initContentApp(): Promise<void> {
       onApplyElementPreset: async (presetId) => {
         const preset =
           BUILT_IN_PRESETS.find((p) => p.id === presetId) ??
-          settings.elements.customPresets.find((p) => p.id === presetId);
+          rawSettings.elements.customPresets.find((p) => p.id === presetId);
         if (!preset) return;
         const res = await sendMessage({
           type: 'ELEMENTS_APPLY_PRESET',
@@ -256,7 +297,8 @@ async function initContentApp(): Promise<void> {
           homeGridColumns: preset.homeGridColumns ?? null,
         });
         if (res.ok) {
-          settings = res.data;
+          rawSettings = res.data;
+          settings = resolveEffectiveSettings(rawSettings);
           await elementInjector.applySettings(settings.elements, false);
         }
       },
@@ -276,17 +318,17 @@ async function initContentApp(): Promise<void> {
   enhancer.start();
 
   // ---------------------------------------------------------------------------
-  // SPA Video Lifecycle Synchronization (Smart Resume + SponsorBlock)
+  // SPA Video Lifecycle Synchronization (Smart Resume + SponsorBlock + RYD)
   // ---------------------------------------------------------------------------
-  async function syncVideoFeatures(): Promise<void> {
+  async function syncVideoFeatures(forceReeval = false): Promise<void> {
     const url = window.location.href;
     const videoId = extractVideoId(url);
     const isShort = isShortsUrl(url);
 
     // Same video (e.g., yt-page-data-updated fired mid-load): refresh channel metadata
     // without incrementing navGeneration or aborting an in-flight Smart Resume fetch.
-    if (videoId !== null && videoId === currentNavVideoId) {
-      if (lastLoadedSbVideoId === videoId) {
+    if (!forceReeval && videoId !== null && videoId === currentNavVideoId) {
+      if (settings.sponsorBlock.enabled && lastLoadedSbVideoId === videoId) {
         const meta = extractWatchMetadata(document);
         sponsorBlock.setChannel({
           channelId: meta.channelId || undefined,
@@ -315,16 +357,26 @@ async function initContentApp(): Promise<void> {
       return;
     }
 
-    // Load Return YouTube Dislike on standard watch pages (non-blocking)
-    if (!isShort) {
+    // Load Return YouTube Dislike ONLY when enabled on standard watch pages
+    if (!isShort && settings.enhancer.ryd.enabled) {
       void ryd.loadVideo(videoId);
     } else {
       ryd.clear();
     }
 
-    // Hold WatchTimeTracker BEFORE any async wait/IPC so YouTube's initial 0:00
-    // playback cannot overwrite saved lastPositionSec before Smart Resume runs.
+    const shouldLoadSponsorBlock = settings.sponsorBlock.enabled;
     const shouldCheckResume = !isShort && settings.history.enabled;
+
+    // Strict zero-footprint: if neither SponsorBlock nor History is enabled, skip waiting/IPC entirely
+    if (!shouldLoadSponsorBlock && !shouldCheckResume) {
+      historyTracker.setResumeHold(false);
+      if (lastLoadedSbVideoId !== null) {
+        sponsorBlock.destroy();
+        lastLoadedSbVideoId = null;
+      }
+      return;
+    }
+
     historyTracker.setResumeHold(shouldCheckResume);
 
     try {
@@ -345,18 +397,23 @@ async function initContentApp(): Promise<void> {
         channelHandle: meta.channelId.startsWith('@') ? meta.channelId : undefined,
       };
 
-      // Load SponsorBlock for this video
-      if (lastLoadedSbVideoId !== videoId) {
-        lastLoadedSbVideoId = videoId;
-        void sponsorBlock.loadVideo({
-          videoId,
-          video,
-          playerRoot: player,
-          channel: channelRef,
-          titleAnchor: findTitleAnchor(),
-        });
-      } else {
-        sponsorBlock.setChannel(channelRef);
+      // Load SponsorBlock ONLY when enabled
+      if (shouldLoadSponsorBlock) {
+        if (lastLoadedSbVideoId !== videoId) {
+          lastLoadedSbVideoId = videoId;
+          void sponsorBlock.loadVideo({
+            videoId,
+            video,
+            playerRoot: player,
+            channel: channelRef,
+            titleAnchor: findTitleAnchor(),
+          });
+        } else {
+          sponsorBlock.setChannel(channelRef);
+        }
+      } else if (lastLoadedSbVideoId !== null) {
+        sponsorBlock.destroy();
+        lastLoadedSbVideoId = null;
       }
 
       // Smart Resume Prompt (watch pages only, once per video navigation)
@@ -366,7 +423,6 @@ async function initContentApp(): Promise<void> {
           return;
         }
 
-        // Mark evaluated ONLY after verifying navigation generation is still current
         lastResumeVideoId = videoId;
 
         if (recordRes.ok && recordRes.data) {
@@ -403,7 +459,7 @@ async function initContentApp(): Promise<void> {
   }
 
   const handleNavigation = (): void => {
-    void syncVideoFeatures();
+    void syncVideoFeatures(false);
   };
 
   window.addEventListener('yt-navigate-finish', handleNavigation);
@@ -411,20 +467,64 @@ async function initContentApp(): Promise<void> {
   window.addEventListener('popstate', handleNavigation);
 
   // Initial sync for current page
-  void syncVideoFeatures();
+  void syncVideoFeatures(false);
 
   // ---------------------------------------------------------------------------
   // Live Settings Hot-Reloading
   // ---------------------------------------------------------------------------
-  const unsubscribeSettings = onSettingsChanged((next) => {
-    settings = next;
-    void elementInjector.applySettings(next.elements, false);
-    historyTracker.setPaused(shouldPauseHistory(next));
-    historyTracker.setTrackShorts(!next.enhancer.redirectShortsToWatch);
-    sponsorBlock.updateSettings(next.sponsorBlock);
-    ryd.updateSettings(next.enhancer.ryd);
-    feedFilters.updateSettings(next.feedFilters);
-    enhancer.updateFullSettings(next);
+  const unsubscribeSettings = onSettingsChanged((nextRaw) => {
+    const prevEffective = settings;
+    rawSettings = nextRaw;
+    settings = resolveEffectiveSettings(nextRaw);
+
+    // Element Controller + Picker shortcut
+    if (settings.elements.enabled) {
+      void elementInjector.applySettings(settings.elements, false);
+      elementPicker.bindShortcut();
+    } else {
+      removeElementCss();
+      elementPicker.unbindShortcut();
+      elementPicker.stop();
+    }
+
+    // History Tracker
+    historyTracker.setEnabled(settings.history.enabled);
+    if (settings.history.enabled && !historyTrackerStarted) {
+      historyTracker.start();
+      historyTrackerStarted = true;
+    }
+    historyTracker.setPaused(shouldPauseHistory(settings));
+    historyTracker.setTrackShorts(!settings.enhancer.redirectShortsToWatch);
+
+    // SponsorBlock
+    sponsorBlock.updateSettings(settings.sponsorBlock);
+    if (!settings.sponsorBlock.enabled && lastLoadedSbVideoId !== null) {
+      sponsorBlock.destroy();
+      lastLoadedSbVideoId = null;
+    }
+
+    // Return YouTube Dislike
+    ryd.updateSettings(settings.enhancer.ryd);
+
+    // Feed Content Filters
+    if (settings.feedFilters.enabled && !feedFiltersStarted) {
+      feedFilters.updateSettings(settings.feedFilters);
+      feedFilters.start();
+      feedFiltersStarted = true;
+    } else {
+      feedFilters.updateSettings(settings.feedFilters);
+    }
+
+    // Power Enhancer Suite
+    enhancer.updateFullSettings(settings);
+
+    // Re-evaluate active watch video if SponsorBlock, RYD, or History was just switched ON
+    const sbJustEnabled = !prevEffective.sponsorBlock.enabled && settings.sponsorBlock.enabled;
+    const rydJustEnabled = !prevEffective.enhancer.ryd.enabled && settings.enhancer.ryd.enabled;
+    const histJustEnabled = !prevEffective.history.enabled && settings.history.enabled;
+    if (sbJustEnabled || rydJustEnabled || histJustEnabled) {
+      void syncVideoFeatures(true);
+    }
   });
 
   // ---------------------------------------------------------------------------

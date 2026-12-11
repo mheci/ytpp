@@ -121,16 +121,9 @@ export function PopupApp(): JSX.Element {
     applyTheme(next.uiTheme);
   }, []);
 
-  const masterEnabled =
-    settings.elements.enabled || settings.sponsorBlock.enabled || settings.history.enabled;
-
   const handleMasterToggle = async (enabled: boolean) => {
-    await handleUpdateSettings({
-      elements: { enabled },
-      sponsorBlock: { enabled },
-      history: { enabled },
-    });
-    notify('info', enabled ? 'YTPP modules enabled' : 'YTPP modules paused');
+    await handleUpdateSettings({ enabled });
+    notify('info', enabled ? 'YTPP enabled' : 'YTPP paused globally');
   };
 
   const handleCycleTheme = async () => {
@@ -146,27 +139,33 @@ export function PopupApp(): JSX.Element {
   const todayWatchSec =
     analytics?.daily.find((d) => d.date === getTodayKey())?.activeWatchTimeSec ?? 0;
 
+  const shortVersion = `v${getExtensionVersion().split('.').slice(0, 2).join('.')}`;
+
   return (
     <div class="ytpp-popup">
       <header class="ytpp-popup-header">
         <div class="ytpp-popup-brand">
-          <BrandMark size={24} idPrefix="popup-prism" className="ytpp-popup-logo" />
+          <BrandMark size={22} idPrefix="popup-prism" className="ytpp-popup-logo" />
           <div class="ytpp-popup-title-wrap">
             <h1 class="ytpp-popup-title" title={`YTPP — Prism for YouTube v${getExtensionVersion()}`}>
               YTPP
             </h1>
-            <span class="ytpp-prism-pill">PRISM</span>
-            <span
-              class={`ytpp-badge ${
-                tabContext.isYouTube ? 'ytpp-badge-accent' : ''
-              }`}
-            >
-              {formatPageTypeLabel(tabContext.pageType)}
-            </span>
+            <span class="ytpp-popup-ver ytpp-mono">{shortVersion}</span>
           </div>
+          <span class={`ytpp-badge ${tabContext.isYouTube ? 'ytpp-badge-accent' : ''}`}>
+            {formatPageTypeLabel(tabContext.pageType)}
+          </span>
         </div>
 
         <div class="ytpp-popup-actions">
+          <ToggleSwitch
+            id="ytpp-master-toggle"
+            label="Master power switch"
+            checked={settings.enabled}
+            onChange={(val) => void handleMasterToggle(val)}
+            compact
+          />
+
           <button
             type="button"
             class="ytpp-btn ytpp-btn-ghost ytpp-btn-icon-sm"
@@ -177,23 +176,14 @@ export function PopupApp(): JSX.Element {
             {settings.uiTheme === 'light' ? <IconSun size={14} /> : <IconMoon size={14} />}
           </button>
 
-          <ToggleSwitch
-            id="ytpp-master-toggle"
-            label="Enable YTPP"
-            checked={masterEnabled}
-            onChange={(val) => void handleMasterToggle(val)}
-            compact
-          />
-
           <button
             type="button"
-            class="ytpp-btn ytpp-btn-sm"
+            class="ytpp-btn ytpp-btn-icon-sm"
             aria-label="Open Full Dashboard"
             title="Open Full Dashboard"
             onClick={() => void openDashboard()}
           >
-            <IconExternalLink size={12} />
-            <span>Dashboard</span>
+            <IconExternalLink size={13} />
           </button>
         </div>
       </header>
@@ -281,7 +271,7 @@ export function PopupApp(): JSX.Element {
       <footer class="ytpp-mini-stats" aria-label="Live statistics summary">
         <div class="ytpp-mini-stat">
           <span class="ytpp-mini-stat-label">Today</span>
-          <span class="ytpp-mini-stat-val ytpp-mini-stat-val-indigo ytpp-num">
+          <span class="ytpp-mini-stat-val ytpp-num">
             {formatDurationHuman(todayWatchSec)}
           </span>
         </div>

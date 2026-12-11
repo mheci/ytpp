@@ -152,44 +152,47 @@ function createSvgIcon(
 }
 
 function buildStyles(light: boolean): string {
-  const bg = light ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 22, 0.90)';
-  const border = light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.14)';
-  const textPrimary = light ? '#0f0f0f' : '#f5f5f7';
-  const textSecondary = light ? '#555560' : '#a8a8b3';
-  const trackBg = light ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.14)';
-  const secBtnBg = light ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.10)';
-  const secBtnHover = light ? 'rgba(0, 0, 0, 0.11)' : 'rgba(255, 255, 255, 0.18)';
-  const kbdBg = light ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
+  const bg = light ? 'rgba(255, 255, 255, 0.96)' : 'rgba(17, 19, 25, 0.94)';
+  const border = light ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+  const textPrimary = light ? '#0f172a' : '#f4f6fb';
+  const textSecondary = light ? '#64748b' : '#94a0b8';
+  const trackBg = light ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.12)';
+  const ghostBorder = light ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.14)';
+  const ghostHover = light ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.08)';
+  const kbdBg = light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)';
 
   return `
     :host {
       position: absolute;
-      right: 18px;
+      right: 16px;
       bottom: 72px;
+      max-width: min(360px, calc(100% - 32px));
       z-index: 2147483640;
-      pointer-events: none;
+      pointer-events: none !important;
+      box-sizing: border-box;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
     }
     .ytpp-card {
       pointer-events: auto;
       width: 344px;
-      max-width: calc(100vw - 32px);
+      max-width: 100%;
+      box-sizing: border-box;
       background: ${bg};
       color: ${textPrimary};
       border: 1px solid ${border};
-      border-radius: 14px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), 0 2px 10px rgba(0, 0, 0, 0.22);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.24);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       overflow: hidden;
-      animation: ytpp-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: ytpp-slide-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @keyframes ytpp-slide-in {
-      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .ytpp-body {
-      padding: 14px 16px 14px;
+      padding: 13px 15px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -207,44 +210,48 @@ function buildStyles(light: boolean): string {
       min-width: 0;
     }
     .ytpp-badge-icon {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      background: rgba(255, 45, 66, 0.16);
-      color: #ff3b4e;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(255, 45, 70, 0.16);
+      color: #ff2d46;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
     .ytpp-title {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       letter-spacing: 0.01em;
       color: ${textPrimary};
+      white-space: nowrap;
     }
     .ytpp-rel {
       font-size: 11px;
       color: ${textSecondary};
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .ytpp-close {
       background: transparent;
       border: none;
       color: ${textSecondary};
       cursor: pointer;
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       transition: background 120ms ease, color 120ms ease;
       padding: 0;
+      flex-shrink: 0;
     }
     .ytpp-close:hover,
     .ytpp-close:focus-visible {
-      background: ${secBtnHover};
+      background: ${ghostHover};
       color: ${textPrimary};
       outline: none;
     }
@@ -269,7 +276,7 @@ function buildStyles(light: boolean): string {
     }
     .ytpp-progress-track {
       width: 100%;
-      height: 5px;
+      height: 4px;
       border-radius: 999px;
       background: ${trackBg};
       overflow: hidden;
@@ -277,7 +284,7 @@ function buildStyles(light: boolean): string {
     .ytpp-progress-fill {
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #ff2a40, #ff5d47);
+      background: #ff2d46;
       transition: width 200ms ease;
     }
     .ytpp-actions {
@@ -285,46 +292,49 @@ function buildStyles(light: boolean): string {
       align-items: center;
       gap: 8px;
       margin-top: 2px;
+      flex-wrap: wrap;
     }
     .ytpp-btn {
-      flex: 1;
-      height: 34px;
-      border-radius: 9px;
-      border: none;
+      flex: 1 1 auto;
+      height: 33px;
+      border-radius: 8px;
+      border: 1px solid transparent;
       cursor: pointer;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 0 11px;
-      transition: transform 100ms ease, background 130ms ease, filter 130ms ease;
+      padding: 0 10px;
+      transition: transform 100ms ease, background 130ms ease, border-color 130ms ease;
       white-space: nowrap;
+      box-sizing: border-box;
     }
     .ytpp-btn:active {
-      transform: scale(0.98);
+      transform: scale(0.985);
     }
     .ytpp-btn-primary {
-      background: linear-gradient(135deg, #ff253a, #e51c30);
+      background: #ff2d46;
       color: #ffffff;
-      box-shadow: 0 4px 14px rgba(229, 28, 48, 0.35);
     }
     .ytpp-btn-primary:hover,
     .ytpp-btn-primary:focus-visible {
-      filter: brightness(1.1);
-      outline: 2px solid rgba(255, 65, 85, 0.65);
+      background: #ff4259;
+      outline: 2px solid rgba(255, 45, 70, 0.55);
       outline-offset: 1px;
     }
     .ytpp-btn-secondary {
-      background: ${secBtnBg};
+      background: transparent;
+      border-color: ${ghostBorder};
       color: ${textPrimary};
-      flex: 0 0 auto;
+      flex: 0 1 auto;
     }
     .ytpp-btn-secondary:hover,
     .ytpp-btn-secondary:focus-visible {
-      background: ${secBtnHover};
-      outline: 2px solid ${border};
+      background: ${ghostHover};
+      outline: 2px solid ${ghostBorder};
       outline-offset: 1px;
     }
     .ytpp-kbd {
@@ -332,7 +342,7 @@ function buildStyles(light: boolean): string {
       font-size: 10px;
       font-weight: 700;
       line-height: 1;
-      padding: 3px 5px;
+      padding: 2px 5px;
       border-radius: 4px;
       background: ${kbdBg};
       color: inherit;
@@ -342,14 +352,14 @@ function buildStyles(light: boolean): string {
       background: rgba(255, 255, 255, 0.22);
     }
     .ytpp-dismiss-bar-wrap {
-      height: 3px;
+      height: 2.5px;
       width: 100%;
       background: transparent;
     }
     .ytpp-dismiss-bar {
       height: 100%;
       width: 100%;
-      background: rgba(255, 59, 78, 0.72);
+      background: rgba(255, 45, 70, 0.78);
       transform-origin: left center;
     }
   `;
@@ -578,6 +588,7 @@ export class ResumePromptController {
     const host = this.doc.createElement('div');
     host.id = HOST_ID;
     host.setAttribute('data-ytpp-resume', this.record.videoId);
+    host.style.setProperty('pointer-events', 'none', 'important');
 
     const shadow = host.attachShadow({ mode: 'open' });
     this.hostEl = host;

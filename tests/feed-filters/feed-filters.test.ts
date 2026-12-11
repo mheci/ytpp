@@ -43,6 +43,7 @@ function makeSettings(
 ): FeedFilterSettings {
   return {
     ...DEFAULT_FEED_FILTER_SETTINGS,
+    enabled: true,
     ...overrides,
   };
 }
@@ -386,18 +387,54 @@ describe('FeedFilterController (DOM Scanner)', () => {
     expect(mixCard.getAttribute(FEED_FILTER_ATTR)).toBeNull();
     expect(autoDubCard.getAttribute(FEED_FILTER_ATTR)).toBeNull();
 
-    // Disabling master switch unhides everything cleanly
+    // Disabling master switch unhides everything and removes style & observer cleanly
     controller.updateSettings(makeSettings({ enabled: false, hideWatchedCards: true }));
     expect(blockedCard.getAttribute(FEED_FILTER_ATTR)).toBeNull();
     expect(watchedCard.getAttribute(FEED_FILTER_ATTR)).toBeNull();
+    expect(document.getElementById(FEED_FILTER_STYLE_ID)).toBeNull();
+    expect(controller.isObserving()).toBe(false);
 
     // Re-enable and then destroy removes style and attributes
     controller.updateSettings(makeSettings({ hideWatchedCards: true }));
     expect(watchedCard.getAttribute(FEED_FILTER_ATTR)).toBe('hide');
+    expect(document.getElementById(FEED_FILTER_STYLE_ID)).not.toBeNull();
+    expect(controller.isObserving()).toBe(true);
 
     controller.destroy();
     expect(watchedCard.getAttribute(FEED_FILTER_ATTR)).toBeNull();
     expect(document.getElementById(FEED_FILTER_STYLE_ID)).toBeNull();
+    expect(controller.isObserving()).toBe(false);
+  });
+
+  it('has strict zero-footprint when OFF or when no feed filters are active', () => {
+    const card = buildVideoCard(document, {
+      title: 'Live Stream Video',
+      channelName: 'Streamer',
+      channelHref: '/@Streamer',
+      overlayStyle: 'LIVE',
+      metaLines: ['1.2K watching'],
+    });
+    document.body.appendChild(card);
+
+    // Case 1: master enabled === false even with rules toggled on
+    const offController = createFeedFilterController({
+      settings: makeSettings({ enabled: false, hideLiveStreams: true }),
+    });
+    offController.start();
+    expect(document.getElementById(FEED_FILTER_STYLE_ID)).toBeNull();
+    expect(offController.isObserving()).toBe(false);
+    expect(card.hasAttribute(FEED_FILTER_ATTR)).toBe(false);
+    offController.destroy();
+
+    // Case 2: enabled === true but zero active filters (all toggles off, empty lists)
+    const idleController = createFeedFilterController({
+      settings: makeSettings({ enabled: true }),
+    });
+    idleController.start();
+    expect(document.getElementById(FEED_FILTER_STYLE_ID)).toBeNull();
+    expect(idleController.isObserving()).toBe(false);
+    expect(card.hasAttribute(FEED_FILTER_ATTR)).toBe(false);
+    idleController.destroy();
   });
 
   it('extracts live/premiere overlays and skips inner yt-lockup-view-model wrapped by ytd-rich-item-renderer', () => {

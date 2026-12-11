@@ -323,41 +323,43 @@ const PICKER_SHADOW_CSS = `
   position: fixed;
   inset: 0;
   z-index: 2147483646;
-  pointer-events: none;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .ytpp-picker-highlight {
   position: fixed;
   box-sizing: border-box;
-  border: 2px solid #ff3b30;
-  background: rgba(255, 59, 48, 0.16);
+  border: 2px solid #ff2d46;
+  background: rgba(255, 45, 70, 0.14);
   border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 24px rgba(255, 59, 48, 0.25);
-  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(17, 19, 25, 0.55), 0 6px 24px rgba(255, 45, 70, 0.22);
+  pointer-events: none !important;
   transition: top 55ms ease-out, left 55ms ease-out, width 55ms ease-out, height 55ms ease-out;
   display: none;
 }
 
 .ytpp-picker-badge {
   position: fixed;
-  max-width: 440px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background: rgba(18, 18, 22, 0.94);
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(17, 19, 25, 0.96);
   color: #f8fafc;
-  border: 1px solid rgba(255, 59, 48, 0.65);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 45, 70, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   font-size: 12px;
   line-height: 1.35;
-  pointer-events: none;
+  pointer-events: none !important;
   display: none;
   word-break: break-all;
+  font-variant-numeric: tabular-nums;
 }
 
 .ytpp-picker-badge-selector {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: #fca5a5;
+  color: #fda4af;
   font-weight: 600;
 }
 
@@ -372,19 +374,23 @@ const PICKER_SHADOW_CSS = `
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(15, 15, 20, 0.92);
+  background: rgba(17, 19, 25, 0.95);
   color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  pointer-events: auto !important;
   font-size: 12px;
   user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
   z-index: 2147483647;
 }
 
@@ -397,42 +403,51 @@ const PICKER_SHADOW_CSS = `
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ff3b30;
-  box-shadow: 0 0 8px #ff3b30;
+  background: #ff2d46;
+  box-shadow: 0 0 8px rgba(255, 45, 70, 0.8);
   flex-shrink: 0;
 }
 
 .ytpp-picker-title {
   font-weight: 600;
   letter-spacing: 0.01em;
+  flex-shrink: 0;
 }
 
 .ytpp-picker-hints {
-  color: #cbd5e1;
+  color: #94a3b8;
   font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .ytpp-picker-status {
-  color: #86efac;
+  color: #10b981;
   font-size: 11px;
   font-weight: 500;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
 }
 
 .ytpp-picker-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
   color: #f8fafc;
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 120ms ease;
+  flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
 .ytpp-picker-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .ytpp-picker-btn:disabled {
@@ -441,13 +456,14 @@ const PICKER_SHADOW_CSS = `
 }
 
 .ytpp-picker-btn-done {
-  background: #ff3b30;
-  border-color: #ff3b30;
+  background: #ff2d46;
+  border-color: #ff2d46;
   color: #ffffff;
 }
 
 .ytpp-picker-btn-done:hover {
-  background: #e02d23;
+  background: #e11d38;
+  border-color: #e11d38;
 }
 `;
 
@@ -659,7 +675,8 @@ export class ElementPicker {
       };
     }
 
-    const { shadow } = this.shadowHost;
+    const { host, shadow } = this.shadowHost;
+    host.style.setProperty('pointer-events', 'none', 'important');
 
     this.highlightBox = el('div', { className: 'ytpp-picker-highlight' });
     this.badgeSelectorEl = el('div', { className: 'ytpp-picker-badge-selector' });
@@ -792,15 +809,23 @@ export class ElementPicker {
       return;
     }
 
+    const winHeight = this.doc.defaultView?.innerHeight ?? 800;
+    const winWidth = this.doc.defaultView?.innerWidth ?? 1200;
+
+    const clampedTop = Math.max(0, Math.min(winHeight, rect.top));
+    const clampedLeft = Math.max(0, Math.min(winWidth, rect.left));
+    const clampedWidth = Math.max(0, Math.min(winWidth - clampedLeft, rect.right - clampedLeft));
+    const clampedHeight = Math.max(0, Math.min(winHeight - clampedTop, rect.bottom - clampedTop));
+
     this.highlightBox.style.display = 'block';
-    this.highlightBox.style.top = `${Math.max(0, rect.top)}px`;
-    this.highlightBox.style.left = `${Math.max(0, rect.left)}px`;
-    this.highlightBox.style.width = `${rect.width}px`;
-    this.highlightBox.style.height = `${rect.height}px`;
+    this.highlightBox.style.top = `${clampedTop}px`;
+    this.highlightBox.style.left = `${clampedLeft}px`;
+    this.highlightBox.style.width = `${clampedWidth}px`;
+    this.highlightBox.style.height = `${clampedHeight}px`;
 
     // Move HUD to bottom if hovering near top of viewport so it doesn't obstruct the target
     if (this.hudEl) {
-      if (rect.top < 76) {
+      if (clampedTop < 76) {
         this.hudEl.classList.add('bottom');
       } else {
         this.hudEl.classList.remove('bottom');
@@ -812,13 +837,12 @@ export class ElementPicker {
     this.badgeSelectorEl.textContent = selector;
     this.badgeMetaEl.textContent = `${element.tagName.toLowerCase()} • ${Math.round(rect.width)}×${Math.round(rect.height)} • ${matchCount} ${matchCount === 1 ? 'match' : 'matches'}`;
 
-    const winHeight = this.doc.defaultView?.innerHeight ?? 800;
-    const winWidth = this.doc.defaultView?.innerWidth ?? 1200;
-    const preferBelow = rect.top < 64;
+    const preferBelow = clampedTop < 68;
     const badgeTop = preferBelow
-      ? Math.min(winHeight - 56, rect.bottom + 8)
-      : Math.max(8, rect.top - 52);
-    const badgeLeft = Math.min(Math.max(8, rect.left), Math.max(8, winWidth - 360));
+      ? Math.max(8, Math.min(winHeight - 60, rect.bottom + 8))
+      : Math.max(8, Math.min(winHeight - 60, clampedTop - 56));
+    const maxBadgeLeft = Math.max(8, winWidth - Math.min(420, winWidth - 16) - 8);
+    const badgeLeft = Math.min(Math.max(8, clampedLeft), maxBadgeLeft);
 
     this.badgeEl.style.display = 'block';
     this.badgeEl.style.top = `${badgeTop}px`;

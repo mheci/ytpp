@@ -14,6 +14,7 @@ import type {
 } from '@shared/types';
 import {
   DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  hasAnyPlaybackGuardEnabled,
   parsePlaybackGuardsSettings,
 } from './playback-guards-core';
 import { normalizeChannelKey } from './utils';
@@ -416,6 +417,28 @@ export function selectBestQualityLevel(params: {
 
   // If nothing lower exists (e.g. target 144p, lowest available 360p), pick lowest available
   return sortedAvailable[sortedAvailable.length - 1] ?? null;
+}
+
+/**
+ * Returns true if any MAIN-world bridge feature (Quality Lock, Codec Lock, or Playback Guards)
+ * is currently enabled. When false, the bridge stays completely dormant with zero DOM/storage footprint.
+ */
+export function hasAnyBridgeFeatureEnabled(
+  quality: QualityLockSettings | null | undefined,
+  codec: CodecLockSettings | null | undefined,
+  playbackGuards?: PlaybackGuardsSettings | null,
+): boolean {
+  const qualityActive = Boolean(quality?.enabled && quality.targetQuality !== 'auto');
+  const codecActive = Boolean(
+    codec?.enabled &&
+      (codec.preset !== 'auto' ||
+        codec.blockAv1 ||
+        codec.blockVp9 ||
+        codec.blockH264 ||
+        codec.block60fps ||
+        codec.blockHdr),
+  );
+  return qualityActive || codecActive || hasAnyPlaybackGuardEnabled(playbackGuards);
 }
 
 /**

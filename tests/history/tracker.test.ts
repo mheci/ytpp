@@ -426,4 +426,56 @@ describe('WatchTimeTracker', () => {
 
     tracker.destroy();
   });
+
+  it('has strict zero-footprint (zero listeners, zero timers, zero flushes) when enabled is false', () => {
+    let fakeNow = 1_750_000_000_000;
+    const flushes: HistoryProgressPayload[] = [];
+    const ctrl = createMockVideo(document);
+    const addListenerSpy = vi.spyOn(ctrl.video, 'addEventListener');
+
+    const tracker = new WatchTimeTracker({
+      enabled: false,
+      onFlush: (p) => {
+        flushes.push(p);
+      },
+      flushIntervalMs: 5000,
+      now: () => fakeNow,
+      getUrl: () => 'https://www.youtube.com/watch?v=off01234567',
+      doc: document,
+      win: window,
+    });
+
+    tracker.start();
+    expect(tracker.isEnabled()).toBe(false);
+    expect(tracker.getCurrentVideoId()).toBeNull();
+    expect(addListenerSpy).not.toHaveBeenCalled();
+
+    ctrl.setPaused(false);
+    ctrl.video.dispatchEvent(new Event('playing'));
+    for (let s = 1; s <= 10; s++) {
+      fakeNow += 1000;
+      ctrl.setCurrentTime(s);
+      vi.advanceTimersByTime(1000);
+    }
+    ctrl.setPaused(true);
+    ctrl.video.dispatchEvent(new Event('pause'));
+    tracker.flush(true);
+
+    expect(flushes).toHaveLength(0);
+
+    // Toggling setEnabled(true) activates cleanly, then setEnabled(false) tears down with 0 flushes
+    tracker.setEnabled(true);
+    expect(tracker.getCurrentVideoId()).toBe('off01234567');
+    ctrl.setPaused(false);
+    ctrl.video.dispatchEvent(new Event('playing'));
+    fakeNow += 2000;
+    ctrl.setCurrentTime(12);
+    vi.advanceTimersByTime(2000);
+
+    tracker.setEnabled(false);
+    expect(tracker.getCurrentVideoId()).toBeNull();
+    expect(flushes).toHaveLength(0);
+
+    tracker.destroy();
+  });
 });

@@ -1,6 +1,8 @@
 /**
  * Speed-Adjusted Remaining Time indicator next to YouTube's `.ytp-time-display`.
- * Displays exact real-world remaining time (e.g. `• 8:20 left @ 1.5x`) without fighting YouTube's DOM.
+ * Displays exact real-world remaining time (e.g. `• 8:20 left @ 1.5x`) cleanly inline
+ * without wrapping or shifting YouTube's chapter title.
+ * Strict zero-footprint when OFF.
  */
 
 import { createEl, findPrimaryVideo, formatDuration, roundToPrecision } from './utils';
@@ -61,6 +63,7 @@ export class RemainingTimeController {
   private video: HTMLVideoElement | null = null;
   private badgeEl: HTMLSpanElement | null = null;
   private lastRenderMs = 0;
+  private listening = false;
 
   private readonly onUpdate = (): void => {
     const now = Date.now();
@@ -75,6 +78,7 @@ export class RemainingTimeController {
   };
 
   private readonly onNavigate = (): void => {
+    if (!this.config.enabled) return;
     this.attach();
     this.render();
   };
@@ -84,24 +88,35 @@ export class RemainingTimeController {
   }
 
   public start(): void {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
-    }
-    this.attach();
-    this.render();
+    this.syncState();
   }
 
   public updateConfig(next: RemainingTimeConfig): void {
     this.config = { ...next };
+    this.syncState();
+  }
+
+  private syncState(): void {
     if (!this.config.enabled) {
+      if (typeof window !== 'undefined' && this.listening) {
+        window.removeEventListener('yt-navigate-finish', this.onNavigate);
+        this.listening = false;
+      }
+      this.detachVideoListeners();
       this.removeBadge();
       return;
+    }
+
+    if (typeof window !== 'undefined' && !this.listening) {
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = true;
     }
     this.attach();
     this.render();
   }
 
   public attach(videoOverride?: HTMLVideoElement | null): void {
+    if (!this.config.enabled) return;
     const video = videoOverride ?? findPrimaryVideo();
     if (video === this.video) return;
 
@@ -129,7 +144,6 @@ export class RemainingTimeController {
     }
     if (!this.video) return;
 
-    // Skip livestreams
     const isLive = Boolean(document.querySelector('.ytp-live'));
     if (isLive) {
       this.removeBadge();
@@ -153,7 +167,7 @@ export class RemainingTimeController {
     const badge = this.ensureBadgeElement();
     if (!badge) return;
 
-    badge.style.display = '';
+    badge.style.display = 'inline-flex';
     if (badge.textContent !== label) {
       badge.textContent = label;
     }
@@ -179,15 +193,19 @@ export class RemainingTimeController {
       className: BADGE_CLASS,
       'data-ytpp-remaining-time': 'true',
     });
-    badge.style.fontSize = '109%';
-    badge.style.opacity = '0.86';
-    badge.style.marginLeft = '4px';
+    badge.style.display = 'inline-flex';
+    badge.style.alignItems = 'center';
     badge.style.whiteSpace = 'nowrap';
+    badge.style.marginLeft = '6px';
+    badge.style.fontSize = '12px';
+    badge.style.lineHeight = '1';
+    badge.style.opacity = '0.85';
+    badge.style.fontVariantNumeric = 'tabular-nums';
     badge.style.pointerEvents = 'none';
     badge.style.userSelect = 'none';
+    badge.style.verticalAlign = 'middle';
     badge.style.color = 'inherit';
 
-    // Insert right after `.ytp-time-display` as a sibling so YouTube's internal time spans are untouched
     timeDisplay.insertAdjacentElement('afterend', badge);
     this.badgeEl = badge;
     return badge;
@@ -197,6 +215,8 @@ export class RemainingTimeController {
     if (this.badgeEl) {
       this.badgeEl.remove();
       this.badgeEl = null;
+    } else if (typeof document !== 'undefined') {
+      document.querySelector(`.${BADGE_CLASS}`)?.remove();
     }
   }
 
@@ -211,8 +231,9 @@ export class RemainingTimeController {
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
     this.detachVideoListeners();
     this.removeBadge();

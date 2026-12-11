@@ -7,6 +7,13 @@ import {
 } from '@features/sponsorblock/engine';
 import type { SponsorSegment } from '@features/sponsorblock/types';
 
+function makeEnabledSettings() {
+  return {
+    ...createDefaultSponsorBlockSettings(),
+    enabled: true,
+  };
+}
+
 function makeSegment(overrides: Partial<SponsorSegment> = {}): SponsorSegment {
   return {
     UUID: 'seg_default_1234',
@@ -120,7 +127,7 @@ describe('SponsorBlockEngine state machine', () => {
     const { video, setTime, userSeek } = createMockVideo({ paused: true });
 
     const engine = new SponsorBlockEngine({
-      settings: createDefaultSponsorBlockSettings(),
+      settings: makeEnabledSettings(),
       callbacks: { onSegmentSkipped, onUnskipped },
     });
 
@@ -164,7 +171,7 @@ describe('SponsorBlockEngine state machine', () => {
     const onSegmentSkipped = vi.fn();
     const { video, setTime } = createMockVideo({ paused: true });
 
-    const settings = createDefaultSponsorBlockSettings();
+    const settings = makeEnabledSettings();
     settings.minSegmentDurationSec = 2;
     settings.minVotes = 0;
     settings.categoryPolicies.intro = 'manual-skip';
@@ -222,7 +229,7 @@ describe('SponsorBlockEngine state machine', () => {
     const { video, setTime } = createMockVideo({ paused: true, muted: false });
 
     const engine = new SponsorBlockEngine({
-      settings: createDefaultSponsorBlockSettings(),
+      settings: makeEnabledSettings(),
       callbacks: { onMuteStateChange },
     });
 
@@ -266,7 +273,7 @@ describe('SponsorBlockEngine state machine', () => {
 
   it('bypasses skipping and restores mute immediately when channel is whitelisted', () => {
     const { video, setTime } = createMockVideo({ paused: true, muted: false });
-    const settings = createDefaultSponsorBlockSettings();
+    const settings = makeEnabledSettings();
     settings.whitelistedChannels = ['@FavoriteCreator'];
 
     const engine = new SponsorBlockEngine({ settings });
@@ -301,7 +308,7 @@ describe('SponsorBlockEngine state machine', () => {
     const { video } = createMockVideo({ paused: true });
 
     const engine = new SponsorBlockEngine({
-      settings: createDefaultSponsorBlockSettings(),
+      settings: makeEnabledSettings(),
       callbacks: { onFullVideoLabelsChange, onHighlightChange },
     });
 
@@ -335,7 +342,7 @@ describe('SponsorBlockEngine state machine', () => {
 
   it('runs polling timer ONLY while playing and active skip/mute segments exist', () => {
     const { video, setPaused } = createMockVideo({ paused: false });
-    const engine = new SponsorBlockEngine({ settings: createDefaultSponsorBlockSettings() });
+    const engine = new SponsorBlockEngine({ settings: makeEnabledSettings() });
 
     engine.attach(video);
     // No segments yet -> not polling

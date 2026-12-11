@@ -112,6 +112,67 @@ export function BackupView({
     onNotify('success', 'All settings reset to factory defaults');
   };
 
+  const handleTurnOffAllFeatures = async () => {
+    await onUpdateSettings({
+      history: { enabled: false },
+      sponsorBlock: { enabled: false, showSubmitButton: false },
+      elements: { enabled: false },
+      feedFilters: { enabled: false },
+      enhancer: {
+        speed: { enabled: false, rememberChannelSpeed: false, holdBoostEnabled: false },
+        audio: { boostPercent: 100, nightMode: false, monoDownmix: false },
+        quality: { enabled: false, targetQuality: 'auto', lockAgainstDowngrade: false },
+        codec: {
+          enabled: false,
+          preset: 'auto',
+          blockAv1: false,
+          blockVp9: false,
+          blockH264: false,
+          block60fps: false,
+          blockHdr: false,
+        },
+        playbackGuards: {
+          disableStableVolume: false,
+          disableAmbientMode: false,
+          disableVoiceBoost: false,
+          blockAutoDubbed: false,
+        },
+        ryd: { enabled: false, showRatioBar: false },
+        wheelControls: { enabled: false },
+        linkCleaner: { enabled: false },
+        playbackQol: {
+          autoConfirmContinueWatching: false,
+          pauseAutoRewindSec: 0,
+          autoExitFullscreenOnEnd: false,
+          autoPauseOnTabHide: false,
+          autoResumeOnTabShow: false,
+          channelDefaultTab: 'none',
+          enableFrameStepper: false,
+        },
+        declickbait: { normalizeTitles: false, replaceThumbnails: false },
+        playerControls: {
+          enabled: false,
+          showScreenshot: false,
+          showAbLoop: false,
+          showBookmark: false,
+          showSponsorSubmit: false,
+          showCommandPalette: false,
+        },
+        redirectShortsToWatch: false,
+        autoTheaterMode: false,
+        disableAutoplay: false,
+        singleActiveVideoTab: false,
+        showRemainingTime: false,
+        alwaysShowRemainingTime: false,
+        keyboardShortcutsEnabled: false,
+        commandPaletteEnabled: false,
+        abLoopEnabled: false,
+        bookmarksEnabled: false,
+      },
+    });
+    onNotify('success', 'All features turned OFF (zero-footprint mode)');
+  };
+
   const handleClearSbCache = async () => {
     const res = await sendMessage({ type: 'SB_CLEAR_CACHE' });
     if (res.ok) onNotify('success', 'SponsorBlock segment cache cleared');
@@ -176,6 +237,13 @@ export function BackupView({
             <IconRefresh size={14} />
             <span>Clear SponsorBlock Cache</span>
           </button>
+
+          <ConfirmButton
+            label="Turn Off All Features"
+            confirmLabel="Confirm Turn Off All"
+            className="ytpp-btn ytpp-btn-sm"
+            onConfirm={handleTurnOffAllFeatures}
+          />
 
           <ConfirmButton
             label="Reset All Settings to Defaults"

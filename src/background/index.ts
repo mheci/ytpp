@@ -99,7 +99,10 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
   const forwardToActiveTab = deps.forwardToActiveTab ?? defaultForwardToActiveTab;
 
   async function syncCompiledCss(settings: YTPPSettings): Promise<string> {
-    const css = compileElementCss(settings.elements);
+    const css =
+      settings.enabled && settings.elements.enabled
+        ? compileElementCss(settings.elements)
+        : '';
     const existing = await loadCompiledCss();
     if (existing !== css) {
       await saveCompiledCss(css);
@@ -215,7 +218,7 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
               : r,
           );
           const next = await updateSettings({
-            elements: { customRules: updatedRules },
+            elements: { enabled: true, customRules: updatedRules },
           });
           await syncCompiledCss(next);
           const returnedRule =
@@ -225,6 +228,7 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
 
         const next = await updateSettings({
           elements: {
+            enabled: true,
             customRules: [...current.elements.customRules, newRule],
           },
         });
@@ -234,8 +238,12 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
 
       if (msg.type === 'ELEMENTS_APPLY_PRESET') {
         const current = await loadSettings();
+        const hasRules =
+          msg.enabledRuleIds.length > 0 ||
+          (msg.homeGridColumns !== undefined && msg.homeGridColumns !== null);
         const next = await updateSettings({
           elements: {
+            enabled: hasRules ? true : current.elements.enabled,
             activePresetId: msg.presetId,
             enabledRuleIds: [...msg.enabledRuleIds],
             homeGridColumns:

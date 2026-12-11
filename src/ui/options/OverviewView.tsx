@@ -4,6 +4,7 @@ import type {
   HistoryAnalytics,
   SponsorBlockStats,
   VideoHistoryRecord,
+  YTPPSettings,
 } from '@shared/types';
 import {
   formatDurationHuman,
@@ -12,24 +13,29 @@ import {
   getVideoThumbnailUrl,
 } from '@shared/youtube';
 import { TopChannelsChart, WatchTimeBarChart } from '../components/Charts';
-import {
-  IconBarChart,
-  IconHistory,
-  IconPlay,
-  IconShield,
-} from '../components/Icons';
+import { ToggleSwitch } from '../components/Controls';
+import { IconBarChart, IconHistory, IconPlay, IconShield } from '../components/Icons';
 import {
   fetchHistoryAnalytics,
   fetchUnfinishedVideos,
   openWatchAt,
+  type SettingsPatch,
 } from '../lib/api';
+import type { DashboardTab } from './App';
 
 interface OverviewViewProps {
+  settings: YTPPSettings;
   sbStats: SponsorBlockStats;
-  onNavigate: (tab: 'history' | 'sponsorblock' | 'elements') => void;
+  onUpdateSettings: (patch: SettingsPatch) => Promise<void>;
+  onNavigate: (tab: DashboardTab) => void;
 }
 
-export function OverviewView({ sbStats, onNavigate }: OverviewViewProps): JSX.Element {
+export function OverviewView({
+  settings,
+  sbStats,
+  onUpdateSettings,
+  onNavigate,
+}: OverviewViewProps): JSX.Element {
   const [rangeDays, setRangeDays] = useState<14 | 30>(14);
   const [analytics, setAnalytics] = useState<HistoryAnalytics | null>(null);
   const [unfinished, setUnfinished] = useState<VideoHistoryRecord[]>([]);
@@ -58,6 +64,110 @@ export function OverviewView({ sbStats, onNavigate }: OverviewViewProps): JSX.El
   const segmentsSkipped = Math.max(sbStats.segmentsSkipped, analytics?.totalSegmentsSkipped ?? 0);
   const timeSavedSec = Math.max(sbStats.timeSavedSec, analytics?.totalTimeSavedSec ?? 0);
 
+  const g = settings.enhancer.playbackGuards;
+  const anyGuardOn =
+    g.disableStableVolume || g.disableAmbientMode || g.disableVoiceBoost || g.blockAutoDubbed;
+
+  const powerModules: ReadonlyArray<{
+    id: string;
+    name: string;
+    desc: string;
+    checked: boolean;
+    tab: DashboardTab;
+    onToggle: (val: boolean) => Promise<void>;
+  }> = [
+    {
+      id: 'power-history',
+      name: 'Watch History',
+      desc: 'Local session tracking & Smart Resume',
+      checked: settings.history.enabled,
+      tab: 'history',
+      onToggle: (enabled) => onUpdateSettings({ history: { enabled } }),
+    },
+    {
+      id: 'power-sb',
+      name: 'SponsorBlock',
+      desc: 'k-anonymous segment skipping',
+      checked: settings.sponsorBlock.enabled,
+      tab: 'sponsorblock',
+      onToggle: (enabled) => onUpdateSettings({ sponsorBlock: { enabled } }),
+    },
+    {
+      id: 'power-elements',
+      name: 'Element Controller',
+      desc: 'Zero-FOUC presets & 176 UI rules',
+      checked: settings.elements.enabled,
+      tab: 'elements',
+      onToggle: (enabled) => onUpdateSettings({ elements: { enabled } }),
+    },
+    {
+      id: 'power-filters',
+      name: 'Feed Filters',
+      desc: 'Channel, keyword & card filters',
+      checked: settings.feedFilters.enabled,
+      tab: 'filters',
+      onToggle: (enabled) => onUpdateSettings({ feedFilters: { enabled } }),
+    },
+    {
+      id: 'power-quality',
+      name: 'Quality Lock',
+      desc: 'Lock preferred resolution against ABR',
+      checked: settings.enhancer.quality.enabled,
+      tab: 'enhancer',
+      onToggle: (enabled) =>
+        onUpdateSettings({
+          enhancer: {
+            quality: {
+              enabled,
+              targetQuality:
+                enabled && settings.enhancer.quality.targetQuality === 'auto'
+                  ? 'hd1080'
+                  : settings.enhancer.quality.targetQuality,
+            },
+          },
+        }),
+    },
+    {
+      id: 'power-codec',
+      name: 'Codec Lock',
+      desc: 'Control AV1, VP9, H.264, 60fps & HDR',
+      checked: settings.enhancer.codec.enabled,
+      tab: 'enhancer',
+      onToggle: (enabled) => onUpdateSettings({ enhancer: { codec: { enabled } } }),
+    },
+    {
+      id: 'power-guards',
+      name: 'Playback Guards',
+      desc: 'Block Stable Vol, Ambient, Voice & Dubs',
+      checked: anyGuardOn,
+      tab: 'enhancer',
+      onToggle: (val) =>
+        onUpdateSettings({
+          enhancer: {
+            playbackGuards: {
+              disableStableVolume: val,
+              disableAmbientMode: val,
+              disableVoiceBoost: val,
+              blockAutoDubbed: val,
+            },
+          },
+        }),
+    },
+    {
+      id: 'power-ryd',
+      name: 'Return Dislike',
+      desc: 'Restore dislikes & like/dislike bar',
+      checked: settings.enhancer.ryd.enabled,
+      tab: 'enhancer',
+      onToggle: (enabled) =>
+        onUpdateSettings({
+          enhancer: { ryd: { enabled, showRatioBar: enabled } },
+        }),
+    },
+  ];
+
+  const activeModuleCount = powerModules.filter((m) => m.checked).length;
+
   return (
     <>
       <section class="ytpp-kpi-grid" aria-label="Key metrics">
@@ -66,10 +176,8 @@ export function OverviewView({ sbStats, onNavigate }: OverviewViewProps): JSX.El
             <span>Total Watch Time</span>
             <IconBarChart size={14} />
           </div>
-          <div class="ytpp-kpi-value ytpp-num" style={{ color: 'var(--ytpp-indigo)' }}>
-            {formatDurationHuman(totalWatchSec)}
-          </div>
-          <div class="ytpp-kpi-sub">Active playback time tracked locally</div>
+          <div class="ytpp-kpi-value ytpp-num">{formatDurationHuman(totalWatchSec)}</div>
+          <div class="ytpp-kpi-sub">Active playback tracked locally</div>
         </div>
 
         <div class="ytpp-card ytpp-kpi-card">
@@ -103,6 +211,40 @@ export function OverviewView({ sbStats, onNavigate }: OverviewViewProps): JSX.El
             {formatDurationHuman(timeSavedSec)}
           </div>
           <div class="ytpp-kpi-sub">{segmentsSkipped} segments skipped</div>
+        </div>
+      </section>
+
+      <section class="ytpp-card ytpp-card-pad" aria-label="Module power grid">
+        <div class="ytpp-section-title">
+          <span>Module Power Grid</span>
+          <span class={`ytpp-badge ytpp-num ${activeModuleCount > 0 ? 'ytpp-badge-emerald' : ''}`}>
+            {activeModuleCount}/{powerModules.length} enabled
+          </span>
+        </div>
+
+        <div class="ytpp-power-grid">
+          {powerModules.map((mod) => (
+            <div key={mod.id} class={`ytpp-power-tile ${mod.checked ? 'is-on' : ''}`}>
+              <div class="ytpp-power-tile-head">
+                <button
+                  type="button"
+                  class="ytpp-btn ytpp-btn-ghost"
+                  style={{ padding: 0, fontWeight: 600, fontSize: '12.5px', color: 'var(--ytpp-text)' }}
+                  onClick={() => onNavigate(mod.tab)}
+                >
+                  {mod.name}
+                </button>
+                <ToggleSwitch
+                  id={mod.id}
+                  label={mod.name}
+                  checked={mod.checked}
+                  onChange={(val) => void mod.onToggle(val)}
+                  compact
+                />
+              </div>
+              <p class="ytpp-power-tile-desc">{mod.desc}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -159,7 +301,7 @@ export function OverviewView({ sbStats, onNavigate }: OverviewViewProps): JSX.El
           <div class="ytpp-empty" style={{ padding: '20px 10px' }}>
             <p class="ytpp-empty-title">No unfinished videos yet</p>
             <p class="ytpp-empty-desc">
-              Videos you pause mid-way will show up here with exact timestamps for instant resuming.
+              Enable Watch History above to track progress and resume paused videos at the exact second.
             </p>
           </div>
         ) : (

@@ -7,6 +7,7 @@ import {
   BrandMark,
   IconBarChart,
   IconDatabase,
+  IconFilter,
   IconHistory,
   IconLayers,
   IconShield,
@@ -24,6 +25,7 @@ import { applyTheme } from '../lib/theme';
 import { BackupView } from './BackupView';
 import { ElementsView } from './ElementsView';
 import { EnhancerView } from './EnhancerView';
+import { FeedFiltersView } from './FeedFiltersView';
 import { HistoryView } from './HistoryView';
 import { OverviewView } from './OverviewView';
 import { SponsorBlockView } from './SponsorBlockView';
@@ -33,6 +35,7 @@ export type DashboardTab =
   | 'history'
   | 'sponsorblock'
   | 'elements'
+  | 'filters'
   | 'enhancer'
   | 'backup';
 
@@ -47,44 +50,51 @@ interface NavMeta {
 const NAV_ITEMS: readonly NavMeta[] = [
   {
     id: 'overview',
-    label: 'Overview & Analytics',
+    label: 'Overview',
     title: 'Overview & Watch Analytics',
-    description: 'Local watch-time metrics, top channels, SponsorBlock savings, and continue watching queue.',
+    description: 'Module power switches, local watch-time analytics, top channels, and continue watching.',
     icon: () => <IconBarChart size={16} />,
   },
   {
     id: 'history',
-    label: 'History & Bookmarks',
-    title: 'Session History & Bookmarks Explorer',
+    label: 'History',
+    title: 'Session History & Bookmarks',
     description: 'Search watched videos, inspect playback sessions, manage bookmarks, and tune Smart Resume.',
     icon: () => <IconHistory size={16} />,
   },
   {
     id: 'sponsorblock',
-    label: 'SponsorBlock Studio',
+    label: 'SponsorBlock',
     title: 'SponsorBlock Studio',
     description: 'Configure k-anonymous segment skipping across all 11 categories, whitelists, and your User ID.',
     icon: () => <IconShield size={16} />,
   },
   {
     id: 'elements',
-    label: 'Element Controller',
-    title: 'Element Controller & Feed Filters',
-    description: 'Zero-FOUC presets, 176+ YouTube UI toggles, Feed Content Filters, Home grid columns, and custom CSS rules.',
+    label: 'Elements',
+    title: 'Element Controller',
+    description: 'Zero-FOUC presets, 176 YouTube UI rules, Home grid columns, and injection-safe custom CSS.',
     icon: () => <IconLayers size={16} />,
   },
   {
+    id: 'filters',
+    label: 'Feed Filters',
+    title: 'Feed Content Filters',
+    description: 'Block channels (with snooze), filter title keywords, and hide live, auto-dubbed, or watched cards.',
+    icon: () => <IconFilter size={16} />,
+  },
+  {
     id: 'enhancer',
-    label: 'Power Enhancer',
-    title: 'Power Enhancer, Quality, Codec & Guards',
-    description: 'Playback quality & codec lock, audio/visual playback guards, speed memory, Web Audio studio, and shortcuts.',
+    label: 'Playback & Guards',
+    title: 'Playback & Guards Studio',
+    description: 'Quality & codec lock, audio/visual playback guards, speed, audio, RYD, wheel controls, and shortcuts.',
     icon: () => <IconZap size={16} />,
   },
   {
     id: 'backup',
     label: 'Backup & Privacy',
     title: 'Backup, Privacy & About',
-    description: 'Full JSON export/import, factory reset, privacy guarantees, and extension details.',
+    description: 'Full JSON export/import, turn off all features, factory reset, and privacy guarantees.',
     icon: () => <IconDatabase size={16} />,
   },
 ];
@@ -164,13 +174,13 @@ export function OptionsApp(): JSX.Element {
     <div class="ytpp-shell">
       <aside class="ytpp-sidebar" aria-label="Dashboard navigation">
         <div class="ytpp-sidebar-brand">
-          <BrandMark size={34} idPrefix="sidebar-prism" className="ytpp-sidebar-logo" />
+          <BrandMark size={30} idPrefix="sidebar-prism" className="ytpp-sidebar-logo" />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <h1 class="ytpp-sidebar-name">YTPP</h1>
               <span class="ytpp-prism-pill">PRISM</span>
             </div>
-            <div class="ytpp-sidebar-sub">Prism for YouTube · v{getExtensionVersion()}</div>
+            <div class="ytpp-sidebar-sub ytpp-mono">v{getExtensionVersion()}</div>
           </div>
         </div>
 
@@ -188,14 +198,6 @@ export function OptionsApp(): JSX.Element {
             </button>
           ))}
         </nav>
-
-        <div class="ytpp-sidebar-footer">
-          <span class="ytpp-field-hint">Theme</span>
-          <ThemeSwitcher
-            theme={settings.uiTheme}
-            onChange={(uiTheme) => void handleUpdateSettings({ uiTheme })}
-          />
-        </div>
       </aside>
 
       <div class="ytpp-main">
@@ -216,7 +218,12 @@ export function OptionsApp(): JSX.Element {
           <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
 
           {activeTab === 'overview' ? (
-            <OverviewView sbStats={sbStats} onNavigate={(t) => navigate(t)} />
+            <OverviewView
+              settings={settings}
+              sbStats={sbStats}
+              onUpdateSettings={handleUpdateSettings}
+              onNavigate={(t) => navigate(t)}
+            />
           ) : null}
 
           {activeTab === 'history' ? (
@@ -241,6 +248,14 @@ export function OptionsApp(): JSX.Element {
               settings={settings}
               onUpdateSettings={handleUpdateSettings}
               onReplaceSettings={handleReplaceSettings}
+              onNotify={notify}
+            />
+          ) : null}
+
+          {activeTab === 'filters' ? (
+            <FeedFiltersView
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
               onNotify={notify}
             />
           ) : null}

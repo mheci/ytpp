@@ -81,26 +81,34 @@ const HUD_CSS = `
 :host {
   all: initial;
   position: fixed;
-  top: 76px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2147483645;
-  pointer-events: none;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+:host([data-in-player="true"]) {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .ytpp-wheel-hud {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(15, 17, 23, 0.9);
+  padding: 6px 13px;
+  border-radius: 10px;
+  background: rgba(17, 19, 25, 0.94);
   color: #f8fafc;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  pointer-events: none !important;
 }
 `;
 
@@ -112,6 +120,7 @@ export class WheelControlsController {
   private hooks: WheelControlsHooks;
   private hudTimer: number | null = null;
   private hudHost: HTMLDivElement | null = null;
+  private listening = false;
 
   private readonly onWheel = (event: WheelEvent): void => {
     if (!this.config.enabled) return;
@@ -204,18 +213,53 @@ export class WheelControlsController {
     this.hooks = hooks;
   }
 
-  public start(): void {
+  private isActive(): boolean {
+    return (
+      this.config.enabled &&
+      (this.config.enableVolumeWheel ||
+        this.config.enableSeekWheel ||
+        this.config.enableShiftSpeedWheel)
+    );
+  }
+
+  private syncListener(): void {
     if (typeof document === 'undefined') return;
-    document.addEventListener('wheel', this.onWheel, { passive: false });
+    const needed = this.isActive();
+    if (needed && !this.listening) {
+      document.addEventListener('wheel', this.onWheel, { passive: false });
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      document.removeEventListener('wheel', this.onWheel);
+      this.listening = false;
+    }
+  }
+
+  public start(): void {
+    this.syncListener();
   }
 
   public updateConfig(next: WheelControlsConfig): void {
     this.config = { ...next };
+    this.syncListener();
+    if (!this.isActive()) {
+      this.hideHud();
+    }
   }
 
   private showHud(text: string): void {
     if (typeof document === 'undefined') return;
-    const { host, shadow } = createShadowOverlay(HUD_HOST_ID, HUD_CSS);
+    const playerParent = document.getElementById('movie_player') as HTMLElement | null;
+    const { host, shadow } = createShadowOverlay(
+      HUD_HOST_ID,
+      HUD_CSS,
+      playerParent ?? undefined,
+    );
+    host.style.pointerEvents = 'none';
+    if (playerParent) {
+      host.setAttribute('data-in-player', 'true');
+    } else {
+      host.removeAttribute('data-in-player');
+    }
     this.hudHost = host;
 
     let pill = shadow.querySelector<HTMLDivElement>('.ytpp-wheel-hud');
@@ -245,8 +289,9 @@ export class WheelControlsController {
   }
 
   public destroy(): void {
-    if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined' && this.listening) {
       document.removeEventListener('wheel', this.onWheel);
+      this.listening = false;
     }
     if (this.hudTimer !== null) {
       window.clearTimeout(this.hudTimer);

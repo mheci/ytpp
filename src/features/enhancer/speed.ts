@@ -84,25 +84,34 @@ const SPEED_PILL_CSS = `
   left: 50%;
   transform: translateX(-50%);
   z-index: 2147483645;
-  pointer-events: none;
+  pointer-events: none !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+:host([data-in-player="true"]) {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .ytpp-boost-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(15, 15, 18, 0.88);
-  color: #ffffff;
-  font-size: 13px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  background: rgba(17, 19, 25, 0.94);
+  color: #f8fafc;
+  font-size: 12.5px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  pointer-events: none !important;
 }
 .ytpp-boost-chevron {
-  color: #f87171;
+  color: #ff2d46;
   font-weight: 700;
 }
 `;
@@ -118,6 +127,7 @@ export class SpeedController {
   private suppressNextKeyUp = false;
   private pillHost: HTMLDivElement | null = null;
   private channelPollTimer: number | null = null;
+  private listening = false;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.config.enabled) return;
@@ -214,16 +224,48 @@ export class SpeedController {
     this.baseSpeed = clampSpeed(config.defaultSpeed);
   }
 
+  private isAnyFeatureActive(): boolean {
+    if (!this.config.enabled) return false;
+    return (
+      this.config.shortcutsEnabled ||
+      this.config.holdBoostEnabled ||
+      this.config.rememberPerChannel ||
+      Math.abs(clampSpeed(this.config.defaultSpeed) - 1) > 0.005
+    );
+  }
+
+  private syncListeners(): void {
+    if (typeof window === 'undefined') return;
+    const needed = this.isAnyFeatureActive();
+    if (needed && !this.listening) {
+      window.addEventListener('keydown', this.onKeyDown, true);
+      window.addEventListener('keyup', this.onKeyUp, true);
+      window.addEventListener('blur', this.onWindowBlur);
+      document.addEventListener('visibilitychange', this.onWindowBlur);
+      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = true;
+    } else if (!needed && this.listening) {
+      window.removeEventListener('keydown', this.onKeyDown, true);
+      window.removeEventListener('keyup', this.onKeyUp, true);
+      window.removeEventListener('blur', this.onWindowBlur);
+      document.removeEventListener('visibilitychange', this.onWindowBlur);
+      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
+    }
+  }
+
+  private detachVideo(): void {
+    if (!this.video) return;
+    this.video.removeEventListener('loadedmetadata', this.onVideoReady);
+    this.video.removeEventListener('play', this.onVideoReady);
+    this.video = null;
+  }
+
   public start(): void {
     if (typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, true);
-    window.addEventListener('keyup', this.onKeyUp, true);
-    window.addEventListener('blur', this.onWindowBlur);
-    document.addEventListener('visibilitychange', this.onWindowBlur);
-    window.addEventListener('yt-navigate-finish', this.onNavigate);
-
-    this.attachVideo();
-    if (this.config.enabled) {
+    this.syncListeners();
+    if (this.isAnyFeatureActive()) {
+      this.attachVideo();
       this.applyResolvedSpeedForCurrentPage();
       this.scheduleChannelRetry();
     }
@@ -234,10 +276,17 @@ export class SpeedController {
       ...next,
       channelSpeeds: { ...next.channelSpeeds },
     };
-    if (!this.config.enabled) {
+    this.syncListeners();
+    if (!this.isAnyFeatureActive()) {
       this.releaseBoost();
+      if (this.channelPollTimer !== null) {
+        window.clearTimeout(this.channelPollTimer);
+        this.channelPollTimer = null;
+      }
+      this.detachVideo();
       return;
     }
+    this.attachVideo();
     this.applyResolvedSpeedForCurrentPage();
   }
 
@@ -335,7 +384,18 @@ export class SpeedController {
 
   private showBoostPill(speed: number): void {
     if (typeof document === 'undefined') return;
-    const { host, shadow } = createShadowOverlay(SPEED_PILL_HOST_ID, SPEED_PILL_CSS);
+    const playerParent = document.getElementById('movie_player') as HTMLElement | null;
+    const { host, shadow } = createShadowOverlay(
+      SPEED_PILL_HOST_ID,
+      SPEED_PILL_CSS,
+      playerParent ?? undefined,
+    );
+    host.style.pointerEvents = 'none';
+    if (playerParent) {
+      host.setAttribute('data-in-player', 'true');
+    } else {
+      host.removeAttribute('data-in-player');
+    }
     this.pillHost = host;
 
     let pill = shadow.querySelector<HTMLDivElement>('.ytpp-boost-pill');
@@ -408,17 +468,14 @@ export class SpeedController {
       window.clearTimeout(this.channelPollTimer);
       this.channelPollTimer = null;
     }
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('keydown', this.onKeyDown, true);
       window.removeEventListener('keyup', this.onKeyUp, true);
       window.removeEventListener('blur', this.onWindowBlur);
       document.removeEventListener('visibilitychange', this.onWindowBlur);
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.listening = false;
     }
-    if (this.video) {
-      this.video.removeEventListener('loadedmetadata', this.onVideoReady);
-      this.video.removeEventListener('play', this.onVideoReady);
-      this.video = null;
-    }
+    this.detachVideo();
   }
 }

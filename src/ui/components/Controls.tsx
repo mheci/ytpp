@@ -10,7 +10,6 @@ export interface ToggleSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
-  tone?: 'accent' | 'emerald' | 'indigo';
   compact?: boolean;
 }
 
@@ -21,19 +20,11 @@ export function ToggleSwitch({
   checked,
   onChange,
   disabled = false,
-  tone = 'accent',
   compact = false,
 }: ToggleSwitchProps): JSX.Element {
-  const toneClass =
-    tone === 'emerald'
-      ? 'ytpp-switch-emerald'
-      : tone === 'indigo'
-        ? 'ytpp-switch-indigo'
-        : '';
-
   if (compact) {
     return (
-      <label class={`ytpp-switch ${toneClass}`} htmlFor={id} title={label}>
+      <label class="ytpp-switch" htmlFor={id} title={label}>
         <input
           id={id}
           type="checkbox"
@@ -59,7 +50,7 @@ export function ToggleSwitch({
         </label>
         {description ? <span class="ytpp-toggle-desc">{description}</span> : null}
       </div>
-      <label class={`ytpp-switch ${toneClass}`} htmlFor={id}>
+      <label class="ytpp-switch" htmlFor={id}>
         <input
           id={id}
           type="checkbox"

@@ -59,6 +59,8 @@ describe('integration/background-wiring', () => {
     if (!getRes.ok) return;
     const settings = getRes.data as YTPPSettings;
     expect(settings.sponsorBlock.userId.length).toBeGreaterThanOrEqual(30);
+    // v2.0.0: zero CSS compiled when all features default OFF
+    expect(await loadCompiledCss()).toBe('');
 
     const applyRes = await router.handleMessage({
       type: 'ELEMENTS_APPLY_PRESET',
@@ -72,11 +74,21 @@ describe('integration/background-wiring', () => {
     expect(compiledCss).toContain('display: none !important');
     expect(compiledCss).toContain('--ytd-rich-grid-items-per-row: 4');
 
+    // Master switch OFF clears cached compiled CSS immediately
+    await router.handleMessage({
+      type: 'SETTINGS_UPDATE',
+      patch: { enabled: false },
+    });
+    expect(await loadCompiledCss()).toBe('');
+
     const resetRes = await router.handleMessage({ type: 'SETTINGS_RESET' });
     expect(resetRes.ok).toBe(true);
     const afterReset = await loadSettings();
+    expect(afterReset.enabled).toBe(true);
+    expect(afterReset.elements.enabled).toBe(false);
     expect(afterReset.elements.activePresetId).toBe('default');
     expect(afterReset.sponsorBlock.userId.length).toBeGreaterThanOrEqual(30);
+    expect(await loadCompiledCss()).toBe('');
   });
 
   it('validates and persists custom element rules and blocks CSS injection', async () => {

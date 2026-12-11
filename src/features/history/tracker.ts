@@ -30,6 +30,8 @@ export interface WatchTrackerOptions {
   onFlush: (payload: HistoryProgressPayload) => void | Promise<void>;
   /** Periodic flush interval while playing (ms). Default: 5000. */
   flushIntervalMs?: number;
+  /** Master enable flag. When false, attaches zero listeners/timers and performs zero flushes. Default: true. */
+  enabled?: boolean;
   /** Whether to track YouTube Shorts pages. Default: true. */
   trackShorts?: boolean;
   /** Initial Incognito / Private pause state. Default: false. */
@@ -176,6 +178,7 @@ export function extractYouTubeMetadata(
 export class WatchTimeTracker {
   private readonly onFlush: (payload: HistoryProgressPayload) => void | Promise<void>;
   private readonly flushIntervalMs: number;
+  private enabled: boolean;
   private trackShorts: boolean;
   private paused: boolean;
   private readonly now: () => number;
@@ -191,6 +194,7 @@ export class WatchTimeTracker {
 
   private destroyed = false;
   private started = false;
+  private listenersAttached = false;
   private resumeHeld = false;
 
   // Current video & session state
@@ -235,6 +239,7 @@ export class WatchTimeTracker {
   constructor(options: WatchTrackerOptions) {
     this.onFlush = options.onFlush;
     this.flushIntervalMs = Math.max(1000, options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS);
+    this.enabled = options.enabled ?? true;
     this.trackShorts = options.trackShorts ?? true;
     this.paused = options.paused ?? false;
     this.now = options.now ?? (() => Date.now());
@@ -251,13 +256,46 @@ export class WatchTimeTracker {
     }
     this.started = true;
 
-    this.doc.addEventListener('visibilitychange', this.boundHandleVisibility);
-    this.win.addEventListener('yt-navigate-finish', this.boundHandleNavigate);
-    this.win.addEventListener('popstate', this.boundHandleNavigate);
-    this.win.addEventListener('pagehide', this.boundHandleUnload);
-    this.win.addEventListener('beforeunload', this.boundHandleUnload);
+    if (!this.enabled) {
+      return;
+    }
 
+    this.attachGlobalListeners();
     this.syncForCurrentUrl();
+  }
+
+  /**
+   * Master enable/disable toggle. When disabled, removes all listeners/timers
+   * and guarantees zero tracking and zero IPC flushes.
+   */
+  public setEnabled(enabled: boolean): void {
+    if (this.enabled === enabled) {
+      return;
+    }
+    this.enabled = enabled;
+    if (this.destroyed || !this.started) {
+      return;
+    }
+
+    if (!enabled) {
+      this.stopActiveTracking();
+      this.detachVideoListeners();
+      this.clearVideoPoll();
+      this.detachGlobalListeners();
+      this.currentVideoId = null;
+      this.sessionStartedAt = null;
+      this.pendingActiveSec = 0;
+      this.pendingSegStartSec = null;
+      this.pendingSegEndSec = null;
+      return;
+    }
+
+    this.attachGlobalListeners();
+    this.syncForCurrentUrl();
+  }
+
+  public isEnabled(): boolean {
+    return this.enabled;
   }
 
   /**
@@ -338,7 +376,7 @@ export class WatchTimeTracker {
    * Manually attaches to a specific video element and videoId.
    */
   public attachToVideo(videoId: string, video: HTMLVideoElement): void {
-    if (this.destroyed) {
+    if (this.destroyed || !this.enabled) {
       return;
     }
 
@@ -389,7 +427,7 @@ export class WatchTimeTracker {
    * Forces an immediate flush of accumulated active time / watched segment / position.
    */
   public flush(forcePositionUpdate = false, isSessionEnd = false): void {
-    if (this.destroyed || this.paused || this.resumeHeld) {
+    if (this.destroyed || !this.enabled || this.paused || this.resumeHeld) {
       return;
     }
     if (!this.currentVideoId || !this.videoEl) {
@@ -459,7 +497,7 @@ export class WatchTimeTracker {
    * Synchronizes tracker with the current page URL (call on SPA navigation).
    */
   public syncForCurrentUrl(): void {
-    if (this.destroyed) {
+    if (this.destroyed || !this.enabled) {
       return;
     }
     const nextVideoId = extractVideoIdFromUrl(this.getUrl(), this.trackShorts);
@@ -528,7 +566,26 @@ export class WatchTimeTracker {
     this.stopActiveTracking();
     this.detachVideoListeners();
     this.clearVideoPoll();
+    this.detachGlobalListeners();
+  }
 
+  private attachGlobalListeners(): void {
+    if (this.listenersAttached) {
+      return;
+    }
+    this.listenersAttached = true;
+    this.doc.addEventListener('visibilitychange', this.boundHandleVisibility);
+    this.win.addEventListener('yt-navigate-finish', this.boundHandleNavigate);
+    this.win.addEventListener('popstate', this.boundHandleNavigate);
+    this.win.addEventListener('pagehide', this.boundHandleUnload);
+    this.win.addEventListener('beforeunload', this.boundHandleUnload);
+  }
+
+  private detachGlobalListeners(): void {
+    if (!this.listenersAttached) {
+      return;
+    }
+    this.listenersAttached = false;
     this.doc.removeEventListener('visibilitychange', this.boundHandleVisibility);
     this.win.removeEventListener('yt-navigate-finish', this.boundHandleNavigate);
     this.win.removeEventListener('popstate', this.boundHandleNavigate);
@@ -540,6 +597,7 @@ export class WatchTimeTracker {
 
   private canCountActive(video: HTMLVideoElement): boolean {
     if (
+      !this.enabled ||
       this.paused ||
       this.resumeHeld ||
       this.destroyed ||

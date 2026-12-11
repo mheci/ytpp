@@ -17,7 +17,7 @@ import type {
   YTPPSettings,
 } from './types.js';
 
-export const SETTINGS_SCHEMA_VERSION = 1;
+export const SETTINGS_SCHEMA_VERSION = 2;
 
 export const DEFAULT_CATEGORY_POLICIES: Record<SponsorCategory, CategorySkipPolicy> = {
   sponsor: 'auto-skip',
@@ -47,8 +47,12 @@ export const DEFAULT_CATEGORY_COLORS: Record<SponsorCategory, string> = {
   chapter: '#ffd983',
 };
 
+/**
+ * v2.0.0: ALL features default strictly OFF for zero-footprint initial experience.
+ * Turning a module ON immediately uses its sensible sub-defaults below.
+ */
 export const DEFAULT_HISTORY_SETTINGS: HistorySettings = {
-  enabled: true,
+  enabled: false,
   trackingPaused: false,
   incognitoPause: true,
   completionThreshold: 0.9,
@@ -63,7 +67,7 @@ export const DEFAULT_HISTORY_SETTINGS: HistorySettings = {
 };
 
 export const DEFAULT_SPONSORBLOCK_SETTINGS: SponsorBlockSettings = {
-  enabled: true,
+  enabled: false,
   apiBaseUrl: 'https://sponsor.ajay.app',
   userId: '',
   categoryPolicies: { ...DEFAULT_CATEGORY_POLICIES },
@@ -75,7 +79,7 @@ export const DEFAULT_SPONSORBLOCK_SETTINGS: SponsorBlockSettings = {
   skipNoticeDurationSec: 6,
   trackViewCount: false,
   whitelistedChannels: [],
-  showSubmitButton: true,
+  showSubmitButton: false,
 };
 
 export const DEFAULT_SPONSORBLOCK_STATS: SponsorBlockStats = {
@@ -87,7 +91,7 @@ export const DEFAULT_SPONSORBLOCK_STATS: SponsorBlockStats = {
 };
 
 export const DEFAULT_ELEMENT_CONTROLLER_SETTINGS: ElementControllerSettings = {
-  enabled: true,
+  enabled: false,
   activePresetId: 'default',
   enabledRuleIds: [],
   customRules: [],
@@ -97,9 +101,9 @@ export const DEFAULT_ELEMENT_CONTROLLER_SETTINGS: ElementControllerSettings = {
 
 export const DEFAULT_QUALITY_LOCK_SETTINGS: QualityLockSettings = {
   enabled: false,
-  targetQuality: 'hd1080',
+  targetQuality: 'auto',
   fallbackStrategy: 'nearest-lower',
-  lockAgainstDowngrade: true,
+  lockAgainstDowngrade: false,
   respectManualOverride: true,
   skipPaygatedOnly: true,
   channelQualities: {},
@@ -116,20 +120,20 @@ export const DEFAULT_CODEC_LOCK_SETTINGS: CodecLockSettings = {
 };
 
 export const DEFAULT_PLAYBACK_GUARDS_SETTINGS: PlaybackGuardsSettings = {
-  disableStableVolume: true,
-  disableAmbientMode: true,
-  disableVoiceBoost: true,
-  blockAutoDubbed: true,
+  disableStableVolume: false,
+  disableAmbientMode: false,
+  disableVoiceBoost: false,
+  blockAutoDubbed: false,
   showGuardToast: true,
 };
 
 export const DEFAULT_RYD_SETTINGS: ReturnYouTubeDislikeSettings = {
-  enabled: true,
-  showRatioBar: true,
+  enabled: false,
+  showRatioBar: false,
 };
 
 export const DEFAULT_WHEEL_CONTROLS_SETTINGS: WheelControlsSettings = {
-  enabled: true,
+  enabled: false,
   volumeStep: 5,
   seekStepSec: 5,
   speedStep: 0.1,
@@ -139,25 +143,25 @@ export const DEFAULT_WHEEL_CONTROLS_SETTINGS: WheelControlsSettings = {
 };
 
 export const DEFAULT_LINK_CLEANER_SETTINGS: LinkCleanerSettings = {
-  enabled: true,
+  enabled: false,
   unwrapRedirects: true,
   stripTrackingParams: true,
   cleanClipboardCopy: true,
 };
 
 export const DEFAULT_PLAYBACK_QOL_SETTINGS: PlaybackQolSettings = {
-  autoConfirmContinueWatching: true,
+  autoConfirmContinueWatching: false,
   pauseAutoRewindSec: 0,
   autoExitFullscreenOnEnd: false,
   autoPauseOnTabHide: false,
   autoResumeOnTabShow: false,
   channelDefaultTab: 'none',
-  enableFrameStepper: true,
+  enableFrameStepper: false,
   instantReplaySec: 10,
 };
 
 export const DEFAULT_FEED_FILTER_SETTINGS: FeedFilterSettings = {
-  enabled: true,
+  enabled: false,
   blockedChannels: [],
   blockedKeywords: [],
   hideAutoDubbedCards: false,
@@ -172,11 +176,12 @@ export const DEFAULT_FEED_FILTER_SETTINGS: FeedFilterSettings = {
 
 export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   speed: {
+    enabled: false,
     defaultSpeed: 1,
     step: 0.25,
-    rememberChannelSpeed: true,
+    rememberChannelSpeed: false,
     channelSpeeds: {},
-    holdBoostEnabled: true,
+    holdBoostEnabled: false,
     holdBoostKey: 'Space',
     holdBoostSpeed: 2,
   },
@@ -202,26 +207,28 @@ export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
     downloadFile: true,
   },
   playerControls: {
-    showScreenshot: true,
-    showAbLoop: true,
-    showBookmark: true,
-    showSponsorSubmit: true,
-    showCommandPalette: true,
+    enabled: false,
+    showScreenshot: false,
+    showAbLoop: false,
+    showBookmark: false,
+    showSponsorSubmit: false,
+    showCommandPalette: false,
   },
   redirectShortsToWatch: false,
   autoTheaterMode: false,
   disableAutoplay: false,
   singleActiveVideoTab: false,
-  showRemainingTime: true,
+  showRemainingTime: false,
   alwaysShowRemainingTime: false,
-  keyboardShortcutsEnabled: true,
-  commandPaletteEnabled: true,
-  abLoopEnabled: true,
-  bookmarksEnabled: true,
+  keyboardShortcutsEnabled: false,
+  commandPaletteEnabled: false,
+  abLoopEnabled: false,
+  bookmarksEnabled: false,
 };
 
 export const DEFAULT_SETTINGS: YTPPSettings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
+  enabled: true,
   uiTheme: 'system',
   history: DEFAULT_HISTORY_SETTINGS,
   sponsorBlock: DEFAULT_SPONSORBLOCK_SETTINGS,
@@ -233,6 +240,7 @@ export const DEFAULT_SETTINGS: YTPPSettings = {
 export function createDefaultSettings(): YTPPSettings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
+    enabled: true,
     uiTheme: DEFAULT_SETTINGS.uiTheme,
     history: { ...DEFAULT_HISTORY_SETTINGS },
     sponsorBlock: {

@@ -16,7 +16,7 @@ import {
   IconBookmark,
   IconCamera,
   IconCrosshair,
-  IconFlag,
+  IconExternalLink,
   IconMoon,
   IconPip,
   IconRepeat,
@@ -25,7 +25,9 @@ import {
   IconVolume,
 } from '../components/Icons';
 import {
+  areAllFeaturesOff,
   dispatchTabAction,
+  openDashboard,
   setTabCodec,
   setTabPlaybackGuards,
   setTabQuality,
@@ -77,7 +79,7 @@ const QUICK_QUALITIES: ReadonlyArray<{ value: VideoQualityLevel; label: string }
 
 const QUICK_CODECS: ReadonlyArray<{ value: CodecPreset; label: string }> = [
   { value: 'auto', label: 'Auto' },
-  { value: 'h264', label: 'H.264' },
+  { value: 'h264', label: 'H.264 / AVC' },
   { value: 'vp9', label: 'VP9' },
   { value: 'av1', label: 'AV1' },
 ];
@@ -101,16 +103,32 @@ function codecFlagsForPreset(preset: CodecPreset): {
   }
 }
 
-function formatTelemetryParts(info: ActiveMediaStreamInfo): string[] {
+/**
+ * Formats live stream telemetry without duplicate "HDR" tokens
+ * (e.g. strips trailing "HDR" from qualityLabel so HDR appears once as a crisp chip).
+ */
+function buildTelemetryDisplay(info: ActiveMediaStreamInfo): {
+  summary: string;
+  showHdrChip: boolean;
+} {
   const parts: string[] = [];
-  if (info.qualityLabel) {
-    parts.push(info.qualityLabel);
+  const labelHasHdr = Boolean(info.qualityLabel && /\bHDR\b/i.test(info.qualityLabel));
+  const cleanLabel = info.qualityLabel
+    ? info.qualityLabel.replace(/\s*\bHDR\b/gi, '').trim()
+    : null;
+
+  if (cleanLabel) {
+    parts.push(cleanLabel);
   } else if (info.resolution) {
     parts.push(info.fps && info.fps > 30 ? `${info.resolution}@${info.fps}` : info.resolution);
   }
   if (info.videoCodec) parts.push(info.videoCodec);
   if (info.audioCodec) parts.push(info.audioCodec);
-  return parts;
+
+  return {
+    summary: parts.join(' • '),
+    showHdrChip: Boolean(info.isHdr || labelHasHdr),
+  };
 }
 
 interface QuickControlsTabProps {
@@ -133,6 +151,7 @@ export function QuickControlsTab({
   const [bookmarking, setBookmarking] = useState(false);
   const video = tabContext.videoState;
   const allPresets = getAllPresets(settings.elements.customPresets);
+  const allOff = areAllFeaturesOff(settings);
 
   const isWhitelisted = Boolean(
     video &&
@@ -170,17 +189,16 @@ export function QuickControlsTab({
       targetQuality,
     };
     const res = await setTabQuality(tabContext.tabId, { targetQuality, enabled });
+    const label = QUICK_QUALITIES.find((q) => q.value === targetQuality)?.label ?? targetQuality;
     if (res.ok && res.data.ok) {
       onReplaceSettings({
         ...settings,
         enhancer: { ...settings.enhancer, quality: nextQuality },
       });
-      const label = QUICK_QUALITIES.find((q) => q.value === targetQuality)?.label ?? targetQuality;
       onNotify('success', enabled ? `Quality locked to ${label}` : 'Quality set to Auto');
     } else {
       await onUpdateSettings({ enhancer: { quality: { enabled, targetQuality } } });
-      const label = QUICK_QUALITIES.find((q) => q.value === targetQuality)?.label ?? targetQuality;
-      onNotify('success', enabled ? `Default quality lock saved (${label})` : 'Quality set to Auto');
+      onNotify('success', enabled ? `Quality lock saved (${label})` : 'Quality set to Auto');
     }
   };
 
@@ -206,7 +224,7 @@ export function QuickControlsTab({
       );
     } else {
       await onUpdateSettings({ enhancer: { codec: { preset, ...flags } } });
-      onNotify('info', `Codec preference saved (${label}) — applies on next video or refresh`);
+      onNotify('info', `Codec saved (${label}) — applies on next video or refresh`);
     }
   };
 
@@ -341,24 +359,12 @@ export function QuickControlsTab({
     } else {
       await onUpdateSettings({
         feedFilters: {
+          enabled: true,
           blockedChannels: [...settings.feedFilters.blockedChannels, entry],
         },
       });
     }
     onNotify('success', `Blocked ${entry.label} from feeds`);
-  };
-
-  const handleOpenSponsorSubmit = async () => {
-    const res = await dispatchTabAction(tabContext.tabId, { type: 'UI_OPEN_SPONSOR_SUBMIT' });
-    const toggled = res.ok && Boolean((res.data as { ok?: boolean } | null)?.ok);
-    if (toggled) {
-      onNotify('info', 'Toggled SponsorBlock submitter on page');
-    } else {
-      onNotify(
-        'error',
-        res.ok ? 'SponsorBlock submitter unavailable on this video' : res.error,
-      );
-    }
   };
 
   const handleTogglePip = async () => {
@@ -384,6 +390,7 @@ export function QuickControlsTab({
     } else {
       await onUpdateSettings({
         elements: {
+          enabled: resolvedIds.length > 0 ? true : settings.elements.enabled,
           activePresetId: preset.id,
           enabledRuleIds: resolvedIds,
           homeGridColumns:
@@ -430,8 +437,29 @@ export function QuickControlsTab({
     }
   };
 
+  const telemetry = video?.mediaInfo ? buildTelemetryDisplay(video.mediaInfo) : null;
+
   return (
     <>
+      {allOff ? (
+        <section class="ytpp-off-callout" aria-label="Default off onboarding">
+          <div style={{ minWidth: 0 }}>
+            <p class="ytpp-off-callout-title">All features are OFF by default</p>
+            <p class="ytpp-off-callout-desc">
+              Zero footprint on YouTube until you opt in. Toggle modules below or in Dashboard.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="ytpp-btn ytpp-btn-primary ytpp-btn-sm"
+            onClick={() => void openDashboard('overview')}
+          >
+            <IconExternalLink size={12} />
+            <span>Configure</span>
+          </button>
+        </section>
+      ) : null}
+
       {video ? (
         <section class="ytpp-card ytpp-video-card" aria-label="Active video controls">
           <div class="ytpp-video-card-head">
@@ -447,31 +475,32 @@ export function QuickControlsTab({
             <span class="ytpp-badge ytpp-badge-accent ytpp-num">{video.playbackRate}x</span>
           </div>
 
-          {video.mediaInfo &&
-          (formatTelemetryParts(video.mediaInfo).length > 0 ||
-            video.mediaInfo.audioTrackOriginalForced ||
-            video.mediaInfo.audioTrackName) ? (
+          {telemetry &&
+          (telemetry.summary ||
+            telemetry.showHdrChip ||
+            video.mediaInfo?.audioTrackOriginalForced ||
+            video.mediaInfo?.audioTrackName) ? (
             <div
               class="ytpp-telemetry-bar"
               aria-label="Live stream telemetry"
               title={
-                video.mediaInfo.audioTrackName
+                video.mediaInfo?.audioTrackName
                   ? `Audio track: ${video.mediaInfo.audioTrackName}`
                   : undefined
               }
             >
               <span class="ytpp-telemetry-dot" aria-hidden="true" />
-              {formatTelemetryParts(video.mediaInfo).length > 0 ? (
+              {telemetry.summary ? (
                 <span class="ytpp-mono" style={{ color: 'var(--ytpp-text)', fontWeight: 600 }}>
-                  {formatTelemetryParts(video.mediaInfo).join(' • ')}
+                  {telemetry.summary}
                 </span>
               ) : null}
-              {video.mediaInfo.isHdr ? (
-                <span class="ytpp-badge ytpp-badge-prism" style={{ padding: '0 5px', fontSize: '9.5px' }}>
+              {telemetry.showHdrChip ? (
+                <span class="ytpp-badge ytpp-badge-accent" style={{ padding: '0 5px', fontSize: '9.5px' }}>
                   HDR
                 </span>
               ) : null}
-              {video.mediaInfo.audioTrackOriginalForced ? (
+              {video.mediaInfo?.audioTrackOriginalForced ? (
                 <span
                   class="ytpp-badge ytpp-badge-emerald"
                   style={{ padding: '0 5px', fontSize: '9.5px' }}
@@ -479,7 +508,7 @@ export function QuickControlsTab({
                 >
                   Original Audio
                 </span>
-              ) : video.mediaInfo.audioTrackName ? (
+              ) : video.mediaInfo?.audioTrackName ? (
                 <span style={{ fontSize: '10.5px', color: 'var(--ytpp-text-muted)' }}>
                   {video.mediaInfo.audioTrackName}
                 </span>
@@ -488,14 +517,13 @@ export function QuickControlsTab({
           ) : null}
 
           <div class="ytpp-qc-inline" aria-label="Quality and codec quick lock">
-            <div class="ytpp-qc-row">
+            <div class="ytpp-qc-col">
               <label class="ytpp-qc-label" htmlFor="ytpp-popup-quality">
                 Quality Lock
               </label>
               <select
                 id="ytpp-popup-quality"
                 class="ytpp-select ytpp-select-sm"
-                style={{ width: '120px' }}
                 value={settings.enhancer.quality.enabled ? settings.enhancer.quality.targetQuality : 'auto'}
                 onChange={(e) =>
                   void handleQualityChange(
@@ -511,33 +539,31 @@ export function QuickControlsTab({
               </select>
             </div>
 
-            <div class="ytpp-qc-row">
-              <span class="ytpp-qc-label">Codec Lock</span>
-              <div class="ytpp-codec-pills" role="group" aria-label="Quick codec preset">
-                {QUICK_CODECS.map((c) => {
-                  const activePreset = settings.enhancer.codec.enabled
-                    ? settings.enhancer.codec.preset
-                    : 'auto';
-                  const isActive = activePreset === c.value;
-                  return (
-                    <button
-                      key={c.value}
-                      type="button"
-                      class={`ytpp-codec-pill ${isActive ? 'is-active' : ''}`}
-                      aria-pressed={isActive}
-                      title="Applies to new videos or after refreshing this tab"
-                      onClick={() => void handleCodecChange(c.value)}
-                    >
-                      {c.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div class="ytpp-qc-col">
+              <label class="ytpp-qc-label" htmlFor="ytpp-popup-codec">
+                Codec Lock
+              </label>
+              <select
+                id="ytpp-popup-codec"
+                class="ytpp-select ytpp-select-sm"
+                value={settings.enhancer.codec.enabled ? settings.enhancer.codec.preset : 'auto'}
+                onChange={(e) =>
+                  void handleCodecChange(
+                    (e.currentTarget as HTMLSelectElement).value as CodecPreset,
+                  )
+                }
+              >
+                {QUICK_CODECS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div>
-            <div class="ytpp-section-title" style={{ marginBottom: '5px' }}>
+            <div class="ytpp-section-title" style={{ marginBottom: '6px' }}>
               <span>Playback Speed</span>
             </div>
             <div class="ytpp-speed-pills" role="group" aria-label="Quick playback speed">
@@ -578,7 +604,7 @@ export function QuickControlsTab({
             </span>
             <button
               type="button"
-              class={`ytpp-btn ytpp-btn-sm ${video.audio.nightMode ? 'ytpp-btn-indigo' : ''}`}
+              class={`ytpp-btn ytpp-btn-sm ${video.audio.nightMode ? 'ytpp-btn-primary' : ''}`}
               aria-pressed={video.audio.nightMode}
               onClick={() => void handleNightMode()}
               title="Toggle Night Mode audio compressor"
@@ -588,24 +614,25 @@ export function QuickControlsTab({
             </button>
           </div>
 
-          <div class="ytpp-quick-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          {/* Uniform single-line 3x2 action buttons */}
+          <div class="ytpp-quick-grid">
             <button type="button" class="ytpp-quick-action" onClick={() => void handleScreenshot()}>
               <IconCamera size={13} />
-              <span>Shot</span>
+              <span>Screenshot</span>
             </button>
 
             <button
               type="button"
               class={`ytpp-quick-action ${video.abLoop.active ? 'is-active' : ''}`}
               onClick={() => void handleOpenPalette()}
-              title="A-B Loop status (click to configure in Command Palette)"
+              title={
+                video.abLoop.active && video.abLoop.a !== null && video.abLoop.b !== null
+                  ? `A-B Loop active: ${formatTimestamp(video.abLoop.a)}–${formatTimestamp(video.abLoop.b)}`
+                  : 'Configure A-B Loop in Command Palette'
+              }
             >
               <IconRepeat size={13} />
-              <span>
-                {video.abLoop.active && video.abLoop.a !== null && video.abLoop.b !== null
-                  ? `${formatTimestamp(video.abLoop.a)}–${formatTimestamp(video.abLoop.b)}`
-                  : 'A-B'}
-              </span>
+              <span>A-B Loop</span>
             </button>
 
             <button
@@ -615,16 +642,14 @@ export function QuickControlsTab({
               onClick={() => void handleBookmark()}
             >
               <IconBookmark size={13} />
-              <span>Mark</span>
+              <span>Bookmark</span>
             </button>
 
             <button type="button" class="ytpp-quick-action" onClick={() => void handleTogglePip()}>
               <IconPip size={13} />
               <span>PiP</span>
             </button>
-          </div>
 
-          <div class="ytpp-quick-grid">
             <button
               type="button"
               class={`ytpp-quick-action ${isWhitelisted ? 'is-active' : ''}`}
@@ -646,38 +671,14 @@ export function QuickControlsTab({
               <IconBan size={13} />
               <span>{isChannelBlocked ? 'Blocked' : 'Block Ch'}</span>
             </button>
-
-            <button
-              type="button"
-              class="ytpp-quick-action"
-              onClick={() => void handleOpenSponsorSubmit()}
-            >
-              <IconFlag size={13} />
-              <span>Submit SB</span>
-            </button>
           </div>
         </section>
-      ) : (
-        <section class="ytpp-card ytpp-card-pad" aria-label="YouTube context notice">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <div>
-              <strong style={{ fontSize: '12.5px' }}>
-                {tabContext.isYouTube ? 'Browsing YouTube' : 'Open YouTube for Live Video Controls'}
-              </strong>
-              <p class="ytpp-toggle-desc" style={{ margin: '2px 0 0' }}>
-                {tabContext.isYouTube
-                  ? 'Play a video for speed pills, audio boost, screenshots, bookmarks, and A-B loop.'
-                  : 'Presets, Element Controller, History, and SponsorBlock settings stay ready offline.'}
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
+      ) : null}
 
-      <section class="ytpp-card ytpp-card-pad" aria-label="Playback guards quick toggles">
-        <div class="ytpp-section-title">
+      <section class="ytpp-card ytpp-card-pad" style={{ padding: '11px 12px' }} aria-label="Playback guards quick toggles">
+        <div class="ytpp-section-title" style={{ marginBottom: '8px' }}>
           <span>Playback Guards</span>
-          <span class="ytpp-badge ytpp-badge-emerald ytpp-num">
+          <span class="ytpp-badge ytpp-num">
             {QUICK_GUARDS.filter((g) => settings.enhancer.playbackGuards[g.key]).length}/4 active
           </span>
         </div>
@@ -701,14 +702,15 @@ export function QuickControlsTab({
         </div>
       </section>
 
-      <section class="ytpp-card ytpp-card-pad" aria-label="Quick element presets">
-        <div class="ytpp-section-title">
+      <section class="ytpp-card ytpp-card-pad" style={{ padding: '11px 12px' }} aria-label="Quick element presets">
+        <div class="ytpp-section-title" style={{ marginBottom: '8px' }}>
           <span>Element Presets</span>
           <span class="ytpp-badge ytpp-num">{settings.elements.enabledRuleIds.length} active</span>
         </div>
         <div class="ytpp-preset-chips">
           {allPresets.map((preset) => {
-            const isActive = settings.elements.activePresetId === preset.id;
+            const isActive =
+              settings.elements.enabled && settings.elements.activePresetId === preset.id;
             return (
               <button
                 key={preset.id}
@@ -742,7 +744,7 @@ export function QuickControlsTab({
           title="Open Command Palette (Alt+K)"
         >
           <IconTerminal size={14} />
-          <span>Palette (Alt+K)</span>
+          <span>Palette</span>
         </button>
       </div>
     </>
