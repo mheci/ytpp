@@ -54,7 +54,7 @@ export const YTPP_HOMEPAGE_URL = 'https://github.com/mheci/ytpp';
 export const YTPP_UPDATE_URL = 'https://raw.githubusercontent.com/mheci/ytpp/main/updates.json';
 
 export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Manifest {
-  const version = options.version?.trim() || '2.0.0';
+  const version = options.version?.trim() || '2.0.1';
   const geckoId =
     options.geckoId?.trim() ||
     (typeof process !== 'undefined' ? process.env.YTPP_GECKO_ID?.trim() : undefined) ||

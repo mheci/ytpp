@@ -62,7 +62,33 @@ export function getExtensionVersion(): string {
   } catch {
     // Ignore
   }
-  return '2.0.0';
+  return '2.0.1';
+}
+
+export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(fallback);
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
 }
 
 export async function fetchSettings(): Promise<YTPPSettings> {
@@ -113,7 +139,8 @@ export async function fetchUnfinishedVideos(limit = 12): Promise<VideoHistoryRec
 }
 
 export async function fetchActiveTabContext(): Promise<ActiveTabContext> {
-  const tab = await getActiveYouTubeTab();
+  const TAB_IPC_TIMEOUT_MS = 1200;
+  const tab = await withTimeout(getActiveYouTubeTab(), TAB_IPC_TIMEOUT_MS, null);
   if (!tab || typeof tab.id !== 'number') {
     return {
       tabId: null,
@@ -139,11 +166,19 @@ export async function fetchActiveTabContext(): Promise<ActiveTabContext> {
   const pageType = detectPageType(url);
   let videoState: ActiveVideoState | null = null;
   if (pageType === 'watch' || pageType === 'shorts') {
-    const stateRes = await sendTabMessage(tab.id, { type: 'UI_GET_ACTIVE_VIDEO_STATE' });
+    const stateRes = await withTimeout(
+      sendTabMessage(tab.id, { type: 'UI_GET_ACTIVE_VIDEO_STATE' }),
+      TAB_IPC_TIMEOUT_MS,
+      { ok: false as const, error: 'Tab state request timed out' },
+    );
     if (stateRes.ok) {
       videoState = stateRes.data;
       if (videoState && videoState.mediaInfo === undefined) {
-        const mediaRes = await sendTabMessage(tab.id, { type: 'UI_GET_MEDIA_INFO' });
+        const mediaRes = await withTimeout(
+          sendTabMessage(tab.id, { type: 'UI_GET_MEDIA_INFO' }),
+          TAB_IPC_TIMEOUT_MS,
+          { ok: false as const, error: 'Media info request timed out' },
+        );
         if (mediaRes.ok && mediaRes.data) {
           videoState = { ...videoState, mediaInfo: mediaRes.data };
         }

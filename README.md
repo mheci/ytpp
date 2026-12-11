@@ -7,7 +7,7 @@
     <img src="https://github.com/mheci/ytpp/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
   </a>
   <a href="https://github.com/mheci/ytpp/releases">
-    <img src="https://img.shields.io/badge/version-2.0.0-a855f7?style=flat" alt="Version 2.0.0" />
+    <img src="https://img.shields.io/badge/version-2.0.1-a855f7?style=flat" alt="Version 2.0.1" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-10b981?style=flat" alt="MIT License" />

@@ -1,39 +1,58 @@
 /* ==========================================================================
-   YTPP v2.0 — Extension Popup Shell (400px, Zero Dead Space, Zero Overflow)
+   YTPP v2.0.1 — Extension Popup Shell (400x560 Intrinsic Frame, Zero Collapse)
    ========================================================================== */
 
-html {
+html.ytpp-popup-html {
+  width: 400px;
+  min-width: 400px;
+  height: 560px;
+  min-height: 560px;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  background: var(--ytpp-bg, #0b0c10);
 }
 
 body.ytpp-popup-body {
   width: 400px;
-  min-width: 340px;
-  max-width: 100vw;
-  min-height: 0;
-  max-height: 580px;
+  min-width: 400px;
+  height: 560px;
+  min-height: 560px;
   margin: 0;
+  padding: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background: var(--ytpp-bg, #0b0c10);
 }
 
-@media (max-width: 410px) {
-  body.ytpp-popup-body {
-    width: 100vw;
-    min-width: 0;
-  }
+body.ytpp-popup-body #app {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .ytpp-popup {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100%;
   min-height: 0;
-  max-height: 580px;
   overflow: hidden;
   background: var(--ytpp-bg);
+}
+
+/* Firefox Android / touch-only fullscreen popup panel support */
+@media (pointer: coarse) and (hover: none) {
+  html.ytpp-popup-html,
+  body.ytpp-popup-body {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 100vh;
+  }
 }
 
 /* Header — clean, 4 focused elements */

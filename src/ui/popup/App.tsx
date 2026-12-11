@@ -82,24 +82,61 @@ export function PopupApp(): JSX.Element {
 
   useEffect(() => {
     let active = true;
-    const loadAll = async () => {
-      const [loadedSettings, ctx, stats, histAnalytics, queue] = await Promise.all([
-        fetchSettings(),
-        fetchActiveTabContext(),
-        fetchSponsorBlockStats(),
-        fetchHistoryAnalytics(7),
-        fetchUnfinishedVideos(10),
-      ]);
-      if (!active) return;
-      setSettings(loadedSettings);
-      applyTheme(loadedSettings.uiTheme);
-      setTabContext(ctx);
-      setSbStats(stats);
-      setAnalytics(histAnalytics);
-      setUnfinished(queue);
-      setLoadingHistory(false);
-    };
-    void loadAll();
+
+    // Independent non-blocking loads so a cold/slow tab IPC never delays popup render
+    void (async () => {
+      try {
+        const loadedSettings = await fetchSettings();
+        if (!active) return;
+        setSettings(loadedSettings);
+        applyTheme(loadedSettings.uiTheme);
+      } catch {
+        // Keep safe defaults
+      }
+    })();
+
+    void (async () => {
+      try {
+        const ctx = await fetchActiveTabContext();
+        if (!active) return;
+        setTabContext(ctx);
+      } catch {
+        // Keep idle tab context
+      }
+    })();
+
+    void (async () => {
+      try {
+        const stats = await fetchSponsorBlockStats();
+        if (!active) return;
+        setSbStats(stats);
+      } catch {
+        // Keep zero stats
+      }
+    })();
+
+    void (async () => {
+      try {
+        const histAnalytics = await fetchHistoryAnalytics(7);
+        if (!active) return;
+        setAnalytics(histAnalytics);
+      } catch {
+        // Ignore
+      }
+    })();
+
+    void (async () => {
+      try {
+        const queue = await fetchUnfinishedVideos(10);
+        if (!active) return;
+        setUnfinished(queue);
+      } catch {
+        // Ignore
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    })();
+
     const unsub = subscribeSettings((next) => {
       setSettings(next);
       applyTheme(next.uiTheme);

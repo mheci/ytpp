@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '@shared/defaults';
@@ -422,5 +424,45 @@ describe('PopupApp UI (v2.0.0 Obsidian Precision)', () => {
     await flushUi();
 
     expect(currentSettings.sponsorBlock.categoryPolicies.intro).toBe('auto-skip');
+  });
+
+  it('prevents Firefox cold-open slim-line collapse via explicit popup frame dimensions and no max-width collapse media query', () => {
+    const popupHtml = readFileSync(resolve(process.cwd(), 'src/ui/popup.html'), 'utf8');
+    const popupCss = readFileSync(resolve(process.cwd(), 'src/ui/styles/popup.css'), 'utf8');
+
+    expect(popupHtml).toMatch(/<html[^>]*class="[^"]*\bytpp-popup-html\b[^"]*"/);
+    expect(popupCss).toMatch(/html\.ytpp-popup-html\s*\{[\s\S]*?width:\s*400px;[\s\S]*?height:\s*560px;/);
+    expect(popupCss).toMatch(/body\.ytpp-popup-body\s*\{[\s\S]*?width:\s*400px;[\s\S]*?height:\s*560px;/);
+    expect(popupCss).not.toMatch(/@media\s*\(\s*max-width\s*:/i);
+    expect(popupCss).not.toMatch(/width:\s*100vw/i);
+  });
+
+  it('renders loaded settings immediately even when fetchActiveTabContext never resolves', async () => {
+    currentSettings = deepMergeSettings(
+      {
+        uiTheme: 'dark',
+        enhancer: {
+          playbackGuards: { blockAutoDubbed: true },
+        },
+      },
+      currentSettings,
+    );
+
+    const api = (
+      globalThis as unknown as {
+        browser: { tabs: { sendMessage: ReturnType<typeof vi.fn> } };
+      }
+    ).browser;
+    api.tabs.sendMessage.mockImplementation(() => new Promise(() => undefined));
+
+    render(<PopupApp />, container);
+    await flushUi();
+
+    expect(container.textContent).toContain('YTPP');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    const autoDubBtn = Array.from(container.querySelectorAll('.ytpp-guard-pill')).find((b) =>
+      b.textContent?.includes('No Auto-Dub'),
+    ) as HTMLButtonElement | undefined;
+    expect(autoDubBtn?.getAttribute('aria-pressed')).toBe('true');
   });
 });

@@ -4,6 +4,12 @@ All notable changes to **YTPP — Prism for YouTube** are documented in this fil
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-12-11
+
+### Fixed
+- **Firefox First-Click Slim-Line Popup Collapse**: Set explicit intrinsic dimensions (`400px × 560px`) synchronously on `html.ytpp-popup-html` and `body.ytpp-popup-body` before module scripts execute, and removed desktop `@media (max-width: 410px)` overrides that caused Firefox's cold-open XUL `<panel>` measurement to collapse to a ~2px line on first click per tab.
+- **Non-Blocking Popup Tab IPC**: Added a `1200ms` timeout guard around `sendTabMessage` calls in `fetchActiveTabContext()` and decoupled `PopupApp` initial loads so settings render immediately even if a cold or restricted tab is slow to respond, backed by a clean Preact error boundary.
+
 ## [2.0.0] - 2026-12-11
 
 ### Changed (Breaking / Overhaul)
