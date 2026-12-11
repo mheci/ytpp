@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBackgroundRouter } from '../../src/background/index.js';
 import { HistoryDatabase } from '../../src/features/history/db.js';
+import { RydApiClient } from '../../src/features/ryd/api.js';
+import { RydBackgroundHandler } from '../../src/features/ryd/background-handler.js';
 import { SponsorBlockBackgroundHandler } from '../../src/features/sponsorblock/background-handler.js';
 import { getActiveYouTubeTab } from '../../src/shared/browser.js';
 import { loadCompiledCss, loadSettings } from '../../src/shared/storage.js';
@@ -215,9 +217,13 @@ describe('integration/background-wiring', () => {
 
     await router.handleMessage({ type: 'UI_SET_QUALITY', targetQuality: 'hd2160', enabled: true });
     await router.handleMessage({ type: 'UI_SET_CODEC', preset: 'vp9', enabled: true });
+    await router.handleMessage({
+      type: 'UI_SET_PLAYBACK_GUARDS',
+      guards: { disableStableVolume: false, blockAutoDubbed: true },
+    });
     await router.handleMessage({ type: 'UI_GET_MEDIA_INFO' });
 
-    expect(forwardToActiveTab).toHaveBeenCalledTimes(3);
+    expect(forwardToActiveTab).toHaveBeenCalledTimes(4);
     expect(forwardToActiveTab).toHaveBeenNthCalledWith(1, {
       type: 'UI_SET_QUALITY',
       targetQuality: 'hd2160',
@@ -228,6 +234,56 @@ describe('integration/background-wiring', () => {
       preset: 'vp9',
       enabled: true,
     });
-    expect(forwardToActiveTab).toHaveBeenNthCalledWith(3, { type: 'UI_GET_MEDIA_INFO' });
+    expect(forwardToActiveTab).toHaveBeenNthCalledWith(3, {
+      type: 'UI_SET_PLAYBACK_GUARDS',
+      guards: { disableStableVolume: false, blockAutoDubbed: true },
+    });
+    expect(forwardToActiveTab).toHaveBeenNthCalledWith(4, { type: 'UI_GET_MEDIA_INFO' });
+  });
+
+  it('routes RYD_FETCH_VOTES and persists/deduplicates FEED_BLOCK_CHANNEL', async () => {
+    const mockFetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: 'dQw4w9WgXcQ',
+        likes: 15000,
+        dislikes: 320,
+        rating: 4.9,
+        viewCount: 1000000,
+        deleted: false,
+      }),
+    }));
+    const rydHandler = new RydBackgroundHandler({
+      apiClient: new RydApiClient({ fetchImpl: mockFetch as unknown as typeof fetch }),
+    });
+    const router = createBackgroundRouter({ historyDb: db, ryd: rydHandler });
+
+    const rydRes = await router.handleMessage({
+      type: 'RYD_FETCH_VOTES',
+      videoId: 'dQw4w9WgXcQ',
+    });
+    expect(rydRes.ok).toBe(true);
+    if (rydRes.ok) {
+      const voteData = rydRes.data as { likes: number; dislikes: number };
+      expect(voteData.likes).toBe(15000);
+      expect(voteData.dislikes).toBe(320);
+    }
+
+    const block1 = await router.handleMessage({
+      type: 'FEED_BLOCK_CHANNEL',
+      channel: { identifier: '@SpamChannel', label: 'Spam Channel', addedAt: 1000, snoozeUntil: null },
+    });
+    expect(block1.ok).toBe(true);
+
+    // Case-insensitive deduplication updates existing entry instead of duplicating
+    const block2 = await router.handleMessage({
+      type: 'FEED_BLOCK_CHANNEL',
+      channel: { identifier: '@spamchannel', label: 'Spam Channel', addedAt: 2000, snoozeUntil: 9999999999999 },
+    });
+    expect(block2.ok).toBe(true);
+    const saved = await loadSettings();
+    expect(saved.feedFilters.blockedChannels).toHaveLength(1);
+    expect(saved.feedFilters.blockedChannels[0]?.snoozeUntil).toBe(9999999999999);
   });
 });

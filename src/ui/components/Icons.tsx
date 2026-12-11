@@ -387,6 +387,23 @@ export function IconAlertTriangle(p: IconProps): JSX.Element {
   );
 }
 
+export function IconBan(p: IconProps): JSX.Element {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+    </Svg>
+  );
+}
+
+export function IconFilter(p: IconProps): JSX.Element {
+  return (
+    <Svg {...p}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </Svg>
+  );
+}
+
 /**
  * Bespoke YTPP — Prism for YouTube SVG emblem:
  * Obsidian rounded squircle + faceted crimson-to-violet prism + luminous play cutout.

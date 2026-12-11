@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import { ELEMENT_CATALOG } from '@features/elements/catalog';
 import { SETTINGS_SCHEMA_VERSION } from '@shared/defaults';
 import { sendMessage } from '@shared/messages';
 import { deepMergeSettings } from '@shared/storage';
@@ -300,8 +301,9 @@ export function BackupView({
 
         <p class="ytpp-toggle-desc" style={{ margin: 0 }}>
           AMO-signed Firefox MV3 WebExtension with zero telemetry, local IndexedDB session history &amp;
-          smart resume, k-anonymous SponsorBlock, 168-rule zero-FOUC Element Controller, Playback Quality
-          &amp; Codec Lock, and automatic signed Firefox updates via GitHub Releases.
+          smart resume, k-anonymous SponsorBlock, {ELEMENT_CATALOG.length}-rule zero-FOUC Element Controller,
+          Playback Quality &amp; Codec Lock, Audio &amp; Visual Playback Guards, and automatic signed Firefox
+          updates via GitHub Releases.
         </p>
       </section>
     </>

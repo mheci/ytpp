@@ -54,7 +54,7 @@ export const YTPP_HOMEPAGE_URL = 'https://github.com/mheci/ytpp';
 export const YTPP_UPDATE_URL = 'https://raw.githubusercontent.com/mheci/ytpp/main/updates.json';
 
 export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Manifest {
-  const version = options.version?.trim() || '1.1.0';
+  const version = options.version?.trim() || '1.2.0';
   const geckoId =
     options.geckoId?.trim() ||
     (typeof process !== 'undefined' ? process.env.YTPP_GECKO_ID?.trim() : undefined) ||
@@ -130,7 +130,11 @@ export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Man
       },
     ],
     permissions: ['storage', 'tabs', 'alarms', 'unlimitedStorage'],
-    host_permissions: ['https://*.youtube.com/*', 'https://sponsor.ajay.app/*'],
+    host_permissions: [
+      'https://*.youtube.com/*',
+      'https://sponsor.ajay.app/*',
+      'https://returnyoutubedislikeapi.com/*',
+    ],
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'none';",
     },

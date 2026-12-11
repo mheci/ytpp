@@ -4,6 +4,27 @@ All notable changes to **YTPP — Prism for YouTube** are documented in this fil
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-11
+
+### Added
+- **Audio & Visual Playback Guards Engine** (all enabled by default, hardened with native `#movie_player` preference wrappers, individually toggleable in Popup, Dashboard, and `Alt+K` Command Palette):
+  - **Block Stable Volume**: Wraps `setDrcUserPreference(0)` + `yt-player-drc`, player DRC APIs, and DRC audio track avoidance to preserve unmodified dynamic range.
+  - **Block Ambient Mode**: Disables YouTube's cinematic glow at `document_start` CSS (`#ytpp-ambient-guard`), wraps `updateCinematicSettings`, strips `ambient-mode-enabled` via targeted `MutationObserver`, and disables `yt-player-cinematic-lighting` to eliminate background GPU canvas overhead.
+  - **Block Voice Boost**: Wraps `setVoiceBoostUserPreference(0)` + `yt-player-voice-boost` and player audio effect APIs so dialogue and music remain uncolored.
+  - **Block Auto-Dubbed Videos (Force Original Audio)**: Closure-safe audio track classifier detects multilingual AI auto-dubbed tracks (`dubbed-auto` / `isAutoDubbed` / localized labels) and automatically switches back to the creator's Original audio track (`audioIsOriginal`, `acont=original`, `.4`, `setAudioTrack` / `setAudioTrackById` fallback), respecting manual gear-menu overrides with optional Shadow DOM toast and `Original Audio` Popup telemetry badge.
+- **Return YouTube Dislike (RYD) Integration** (`src/features/ryd/`):
+  - Background-proxied API client (`https://returnyoutubedislikeapi.com/votes`) with 6-hour 250-entry LRU cache and request deduplication.
+  - Injects compact dislike counts (`1.2K`, `45K`) into the visible Watch dislike button (skipping `.ytp-fullscreen-quick-actions`) plus an optional Like/Dislike ratio bar with exact percentage tooltip.
+- **Feed Content Filters Suite** (`src/features/feed-filters/`):
+  - Zero-thrash `rAF`/throttled card scanner filtering Home, Search, Subscriptions, and Watch sidebar cards by **Blocked Channels** (permanent or 7d/30d snooze, plus 1-click **Block Ch** in Popup), **Blocked Title Keywords** (substring or ReDoS-safe `/pattern/i`), **Auto-Dubbed Cards**, **Live Streams**, **Premieres**, **Mixes/Radios**, **Watched Cards** (hide or dim), **Min Views**, and **Max Age (days)**.
+- **Mouse-Wheel Player Controls, Privacy Link Hygiene & Playback QoL**:
+  - Delegated `wheel` controls over `#movie_player` (Volume), `.ytp-progress-bar-container` (Seek), and `Shift+Wheel` (Speed) with Shadow DOM HUD pill.
+  - Privacy Link Hygiene unwrapping `/redirect?q=...` links (blocking `javascript:`/`data:`), stripping tracking params (`si`, `feature`, `pp`, `utm_*`, `gclid`, `fbclid`) on anchors and `copy` clipboard events.
+  - Playback QoL: safe Auto-Confirm `"Continue watching?"` dialog (skipping destructive verbs), Pause Auto-Rewind, Auto-Exit Fullscreen on end, Auto-Pause on Tab Hide (+ optional Auto-Resume), Channel Default Landing Tab (`videos`/`shorts`/`streams`/`playlists`), Frame Stepper (`Alt+,` / `Alt+.`), and Instant Replay (`Alt+J`).
+- **8 New Element Controller Rules** (now **176 rules** across 12 categories):
+  - `home_auto_dubbed_videos`, `watch_auto_dubbed_badge`, `header_static_non_sticky`, `home_unclamp_titles`, `player_gradient_vignette`, `player_double_tap_overlay`, `watch_ai_ask_button`, `watch_ai_summaries_shelf`.
+- **Emergency Kill-Switch (`?ytpp=off` / `?ytpp=on`)**: Session-scoped URL bypass across `main-world-bridge.js`, `early.js`, and `content.js` for effortless troubleshooting.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "name": "ytpp",
-  "version": "1.1.0",
-  "description": "YTPP — Prism for YouTube: Privacy-first Firefox MV3 YouTube enhancement suite with History Smart Resume, SponsorBlock, 168-Rule Element Controller, and Playback Quality & Codec Lock.",
+  "version": "1.2.0",
+  "description": "YTPP — Prism for YouTube: Privacy-first Firefox MV3 YouTube enhancement suite with History Smart Resume, SponsorBlock, Return YouTube Dislike, Feed Filters, 176-Rule Element Controller, Playback Quality & Codec Lock, and Playback Guards.",
   "homepage": "https://github.com/mheci/ytpp",
   "license": "MIT",
   "type": "module",

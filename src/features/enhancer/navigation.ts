@@ -6,11 +6,14 @@
 import { showEnhancerToast } from './toast';
 import { extractVideoIdFromUrl, findPrimaryVideo } from './utils';
 
+export type ChannelDefaultTab = 'none' | 'videos' | 'shorts' | 'streams' | 'playlists';
+
 export interface NavigationConfig {
   redirectShortsToWatch: boolean;
   autoTheaterMode: boolean;
   autoDisableAutoplay: boolean;
   singleActiveVideoTab: boolean;
+  channelDefaultTab?: ChannelDefaultTab;
 }
 
 export interface NavigationHooks {
@@ -53,6 +56,41 @@ export function rewriteShortsToWatchUrl(urlStr: string): string | null {
     next.hash = url.hash;
   }
 
+  return next.toString();
+}
+
+/**
+ * Rewrite a YouTube channel root URL (`/@handle`, `/channel/UC...`, `/c/name`, `/user/name`,
+ * or `.../featured`) to the configured default landing tab (`/videos`, `/shorts`, `/streams`, `/playlists`).
+ * Returns `null` if `defaultTab` is `'none'` or the URL is not a channel landing page.
+ */
+export function rewriteChannelLandingUrl(
+  urlStr: string,
+  defaultTab: ChannelDefaultTab = 'none',
+): string | null {
+  if (defaultTab === 'none') return null;
+
+  let url: URL;
+  try {
+    url = new URL(urlStr);
+  } catch {
+    return null;
+  }
+
+  if (!/(?:^|\.)youtube\.com$/i.test(url.hostname)) {
+    return null;
+  }
+
+  // Match channel root or /featured ONLY (do not hijack explicit /videos, /playlists, /about, etc.)
+  const match = url.pathname.match(
+    /^(\/(?:@[a-zA-Z0-9_.-]+|channel\/[a-zA-Z0-9_-]+|c\/[a-zA-Z0-9_.-]+|user\/[a-zA-Z0-9_.-]+))(?:\/featured)?\/?$/i,
+  );
+  if (!match?.[1]) {
+    return null;
+  }
+
+  const next = new URL(url.toString());
+  next.pathname = `${match[1]}/${defaultTab}`;
   return next.toString();
 }
 
@@ -122,21 +160,25 @@ export class NavigationController {
   private hooks: NavigationHooks;
   private video: HTMLVideoElement | null = null;
   private theaterAppliedForVideoId: string | null = null;
+  private redirectedChannelBase: string | null = null;
   private prefRetryTimer: number | null = null;
 
   private readonly onNavigateStart = (): void => {
-    this.checkAndRedirectShorts();
+    if (this.checkAndRedirectShorts()) return;
+    this.checkAndRedirectChannelLanding();
   };
 
   private readonly onNavigateFinish = (): void => {
     if (this.checkAndRedirectShorts()) return;
+    if (this.checkAndRedirectChannelLanding()) return;
     this.attachVideo();
     this.applyWatchPreferences();
     this.schedulePreferenceRetry();
   };
 
   private readonly onPopState = (): void => {
-    this.checkAndRedirectShorts();
+    if (this.checkAndRedirectShorts()) return;
+    this.checkAndRedirectChannelLanding();
   };
 
   private readonly onVideoPlay = (): void => {
@@ -155,6 +197,7 @@ export class NavigationController {
     if (typeof window === 'undefined') return;
 
     if (this.checkAndRedirectShorts()) return;
+    if (this.checkAndRedirectChannelLanding()) return;
 
     window.addEventListener('yt-navigate-start', this.onNavigateStart);
     window.addEventListener('yt-navigate-finish', this.onNavigateFinish);
@@ -168,6 +211,7 @@ export class NavigationController {
   public updateConfig(next: NavigationConfig): void {
     this.config = { ...next };
     if (this.checkAndRedirectShorts()) return;
+    if (this.checkAndRedirectChannelLanding()) return;
     this.applyWatchPreferences();
   }
 
@@ -189,6 +233,27 @@ export class NavigationController {
     if (!target || target === window.location.href) {
       return false;
     }
+    window.location.replace(target);
+    return true;
+  }
+
+  public checkAndRedirectChannelLanding(): boolean {
+    const tab = this.config.channelDefaultTab ?? 'none';
+    if (tab === 'none' || typeof window === 'undefined') {
+      return false;
+    }
+
+    const target = rewriteChannelLandingUrl(window.location.href, tab);
+    if (!target || target === window.location.href) {
+      return false;
+    }
+
+    // Avoid trapping user if they deliberately click back to Home/Featured on the same channel
+    const baseMatch = new URL(target).pathname.replace(/\/[^/]+$/, '');
+    if (this.redirectedChannelBase === baseMatch) {
+      return false;
+    }
+    this.redirectedChannelBase = baseMatch;
     window.location.replace(target);
     return true;
   }

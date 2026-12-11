@@ -3,11 +3,17 @@ import type {
   CodecLockSettings,
   ElementControllerSettings,
   EnhancerSettings,
+  FeedFilterSettings,
   HistorySettings,
+  LinkCleanerSettings,
+  PlaybackGuardsSettings,
+  PlaybackQolSettings,
   QualityLockSettings,
+  ReturnYouTubeDislikeSettings,
   SponsorBlockSettings,
   SponsorBlockStats,
   SponsorCategory,
+  WheelControlsSettings,
   YTPPSettings,
 } from './types.js';
 
@@ -109,6 +115,61 @@ export const DEFAULT_CODEC_LOCK_SETTINGS: CodecLockSettings = {
   blockHdr: false,
 };
 
+export const DEFAULT_PLAYBACK_GUARDS_SETTINGS: PlaybackGuardsSettings = {
+  disableStableVolume: true,
+  disableAmbientMode: true,
+  disableVoiceBoost: true,
+  blockAutoDubbed: true,
+  showGuardToast: true,
+};
+
+export const DEFAULT_RYD_SETTINGS: ReturnYouTubeDislikeSettings = {
+  enabled: true,
+  showRatioBar: true,
+};
+
+export const DEFAULT_WHEEL_CONTROLS_SETTINGS: WheelControlsSettings = {
+  enabled: true,
+  volumeStep: 5,
+  seekStepSec: 5,
+  speedStep: 0.1,
+  enableVolumeWheel: true,
+  enableSeekWheel: true,
+  enableShiftSpeedWheel: true,
+};
+
+export const DEFAULT_LINK_CLEANER_SETTINGS: LinkCleanerSettings = {
+  enabled: true,
+  unwrapRedirects: true,
+  stripTrackingParams: true,
+  cleanClipboardCopy: true,
+};
+
+export const DEFAULT_PLAYBACK_QOL_SETTINGS: PlaybackQolSettings = {
+  autoConfirmContinueWatching: true,
+  pauseAutoRewindSec: 0,
+  autoExitFullscreenOnEnd: false,
+  autoPauseOnTabHide: false,
+  autoResumeOnTabShow: false,
+  channelDefaultTab: 'none',
+  enableFrameStepper: true,
+  instantReplaySec: 10,
+};
+
+export const DEFAULT_FEED_FILTER_SETTINGS: FeedFilterSettings = {
+  enabled: true,
+  blockedChannels: [],
+  blockedKeywords: [],
+  hideAutoDubbedCards: false,
+  hideLiveStreams: false,
+  hidePremieres: false,
+  hideMixes: false,
+  hideWatchedCards: false,
+  dimWatchedCards: false,
+  minViews: 0,
+  maxAgeDays: 0,
+};
+
 export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   speed: {
     defaultSpeed: 1,
@@ -126,6 +187,11 @@ export const DEFAULT_ENHANCER_SETTINGS: EnhancerSettings = {
   },
   quality: DEFAULT_QUALITY_LOCK_SETTINGS,
   codec: DEFAULT_CODEC_LOCK_SETTINGS,
+  playbackGuards: DEFAULT_PLAYBACK_GUARDS_SETTINGS,
+  ryd: DEFAULT_RYD_SETTINGS,
+  wheelControls: DEFAULT_WHEEL_CONTROLS_SETTINGS,
+  linkCleaner: DEFAULT_LINK_CLEANER_SETTINGS,
+  playbackQol: DEFAULT_PLAYBACK_QOL_SETTINGS,
   declickbait: {
     normalizeTitles: false,
     replaceThumbnails: false,
@@ -160,6 +226,7 @@ export const DEFAULT_SETTINGS: YTPPSettings = {
   history: DEFAULT_HISTORY_SETTINGS,
   sponsorBlock: DEFAULT_SPONSORBLOCK_SETTINGS,
   elements: DEFAULT_ELEMENT_CONTROLLER_SETTINGS,
+  feedFilters: DEFAULT_FEED_FILTER_SETTINGS,
   enhancer: DEFAULT_ENHANCER_SETTINGS,
 };
 
@@ -180,6 +247,11 @@ export function createDefaultSettings(): YTPPSettings {
       customRules: [],
       customPresets: [],
     },
+    feedFilters: {
+      ...DEFAULT_FEED_FILTER_SETTINGS,
+      blockedChannels: [],
+      blockedKeywords: [],
+    },
     enhancer: {
       ...DEFAULT_ENHANCER_SETTINGS,
       speed: {
@@ -192,6 +264,11 @@ export function createDefaultSettings(): YTPPSettings {
         channelQualities: {},
       },
       codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
+      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_SETTINGS },
+      ryd: { ...DEFAULT_RYD_SETTINGS },
+      wheelControls: { ...DEFAULT_WHEEL_CONTROLS_SETTINGS },
+      linkCleaner: { ...DEFAULT_LINK_CLEANER_SETTINGS },
+      playbackQol: { ...DEFAULT_PLAYBACK_QOL_SETTINGS },
       declickbait: { ...DEFAULT_ENHANCER_SETTINGS.declickbait },
       screenshot: { ...DEFAULT_ENHANCER_SETTINGS.screenshot },
       playerControls: { ...DEFAULT_ENHANCER_SETTINGS.playerControls },

@@ -7,6 +7,12 @@
  */
 
 import {
+  DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  YTPP_GUARD_EVENT,
+  type GuardNotificationPayload,
+  type PlaybackGuardsSettings,
+} from './playback-guards-core';
+import {
   YTPP_BRIDGE_STORAGE_KEY,
   YTPP_QC_CONFIG_EVENT,
   YTPP_QC_MEDIA_INFO_EVENT,
@@ -19,16 +25,19 @@ import {
   type QualityCodecBridgeConfig,
   type QualityLockSettings,
 } from './quality-codec-core';
+import { showEnhancerToast } from './toast';
 import { extractCurrentChannelId, findPrimaryVideo } from './utils';
 
 export interface QualityCodecControllerConfig {
   quality: QualityLockSettings;
   codec: CodecLockSettings;
+  playbackGuards?: PlaybackGuardsSettings;
 }
 
 export class QualityCodecController {
   private quality: QualityLockSettings;
   private codec: CodecLockSettings;
+  private playbackGuards: PlaybackGuardsSettings;
   private lastMediaInfo: ActiveMediaStreamInfo | null = null;
   private channelRetryTimer: number | null = null;
   private requestCounter = 0;
@@ -41,9 +50,31 @@ export class QualityCodecController {
     void this.queryMediaInfo(250);
   };
 
+  private readonly onGuardEvent = (event: Event): void => {
+    if (!this.playbackGuards.showGuardToast) return;
+    const raw = (event as CustomEvent<unknown>).detail;
+    if (typeof raw !== 'string') return;
+    try {
+      const payload = JSON.parse(raw) as GuardNotificationPayload;
+      if (payload?.kind === 'auto-dubbed-switched') {
+        const targetLabel = payload.toTrackName ? ` (${payload.toTrackName})` : '';
+        showEnhancerToast(
+          `Switched from Auto-Dubbed to Original audio${targetLabel}`,
+          'success',
+          2800,
+        );
+      }
+    } catch {
+      // Ignore malformed page events
+    }
+  };
+
   constructor(config: QualityCodecControllerConfig) {
     this.quality = this.cloneQuality(config.quality);
     this.codec = { ...config.codec };
+    this.playbackGuards = config.playbackGuards
+      ? { ...config.playbackGuards }
+      : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
   }
 
   public start(): void {
@@ -51,6 +82,7 @@ export class QualityCodecController {
     this.destroyed = false;
     window.addEventListener('yt-navigate-finish', this.onNavigate);
     window.addEventListener('yt-page-data-updated', this.onNavigate);
+    window.addEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
 
     this.syncToMainWorld();
     this.scheduleChannelResync();
@@ -65,6 +97,10 @@ export class QualityCodecController {
     return { ...this.codec };
   }
 
+  public getPlaybackGuardsSettings(): PlaybackGuardsSettings {
+    return { ...this.playbackGuards };
+  }
+
   public getCachedMediaInfo(): ActiveMediaStreamInfo | null {
     if (this.lastMediaInfo) return this.lastMediaInfo;
     return this.buildFallbackMediaInfo();
@@ -73,6 +109,9 @@ export class QualityCodecController {
   public updateConfig(next: QualityCodecControllerConfig): void {
     this.quality = this.cloneQuality(next.quality);
     this.codec = { ...next.codec };
+    if (next.playbackGuards) {
+      this.playbackGuards = { ...next.playbackGuards };
+    }
     this.syncToMainWorld();
   }
 
@@ -90,6 +129,7 @@ export class QualityCodecController {
       version: 1,
       quality: this.cloneQuality(this.quality),
       codec: { ...this.codec },
+      playbackGuards: { ...this.playbackGuards },
       resolvedTargetQuality,
     };
 
@@ -219,6 +259,7 @@ export class QualityCodecController {
     if (typeof window !== 'undefined') {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
       window.removeEventListener('yt-page-data-updated', this.onNavigate);
+      window.removeEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
     }
   }
 }

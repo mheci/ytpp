@@ -242,9 +242,27 @@ describe('Quality selection ladder, paygated filter, fallback strategy & channel
       version: 1,
       quality: qSettings,
       codec: { ...BASE_CODEC, preset: 'vp9' },
+      playbackGuards: {
+        disableStableVolume: true,
+        disableAmbientMode: false,
+        disableVoiceBoost: true,
+        blockAutoDubbed: true,
+        showGuardToast: true,
+      },
       resolvedTargetQuality: 'hd2160',
     };
     expect(parseBridgeConfig(serializeBridgeConfig(cfg))).toEqual(cfg);
+
+    // Backward-compatible v1.1 config without playbackGuards hydrates defaults
+    const legacyV11 = { ...cfg };
+    delete legacyV11.playbackGuards;
+    expect(parseBridgeConfig(JSON.stringify(legacyV11))?.playbackGuards).toEqual({
+      disableStableVolume: true,
+      disableAmbientMode: true,
+      disableVoiceBoost: true,
+      blockAutoDubbed: true,
+      showGuardToast: true,
+    });
 
     // Reject hostile / malformed JSON
     expect(parseBridgeConfig('not-json')).toBeNull();

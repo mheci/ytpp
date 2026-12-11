@@ -11,6 +11,19 @@
  */
 
 import {
+  DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  YTPP_AMBIENT_STYLE_ID,
+  YTPP_GUARD_EVENT,
+  YT_AMBIENT_GUARD_CSS,
+  applyYtPlayerStorageGuards,
+  extractTrackMetadata,
+  isDisabledUserPrefValue,
+  matchesGuardMenuItem,
+  selectPreferredAudioTrack,
+  type GuardNotificationPayload,
+  type PlaybackGuardsSettings,
+} from './playback-guards-core';
+import {
   YTPP_BRIDGE_STORAGE_KEY,
   YTPP_QC_CONFIG_EVENT,
   YTPP_QC_MEDIA_INFO_EVENT,
@@ -40,6 +53,20 @@ export interface YouTubeMoviePlayerLike extends HTMLElement {
   getPlaybackQualityLabel?: () => string;
   getVideoStats?: () => Record<string, unknown>;
   getVideoData?: () => { video_id?: string };
+  setDrcAudioEnabled?: (enabled: boolean) => void;
+  setDrcUserPreference?: (pref: number | boolean) => void;
+  getDrcUserPreference?: () => unknown;
+  setCinematicLightingEnabled?: (enabled: boolean) => void;
+  updateCinematicSettings?: (...args: unknown[]) => unknown;
+  setVoiceBoostEnabled?: (enabled: boolean) => void;
+  setVoiceBoostUserPreference?: (pref: number | boolean) => void;
+  getVoiceBoostUserPreference?: () => unknown;
+  setOption?: (module: string, option: string, value: unknown) => void;
+  setAudioEffect?: (effect: string) => void;
+  getAudioTrack?: () => unknown;
+  getAvailableAudioTracks?: () => unknown[];
+  setAudioTrack?: (track: unknown) => void;
+  setAudioTrackById?: (trackId: string) => void;
   addEventListener: HTMLElement['addEventListener'];
   removeEventListener: HTMLElement['removeEventListener'];
 }
@@ -47,6 +74,7 @@ export interface YouTubeMoviePlayerLike extends HTMLElement {
 export interface MainWorldBridgeHandle {
   getConfig: () => QualityCodecBridgeConfig | null;
   applyQualityNow: () => VideoQualityLevel | null;
+  enforceGuardsNow: () => void;
   getMediaInfo: () => ActiveMediaStreamInfo;
   destroy: () => void;
 }
@@ -125,13 +153,61 @@ export function initMainWorldQualityCodecBridge(options?: {
   let attachedPlayer: YouTubeMoviePlayerLike | null = null;
   let currentVideoId: string | null = null;
   let manualOverrideActive = false;
+  let manualAudioOverrideActive = false;
   let lastManualMenuClickMs = 0;
   let applyingInternalQuality = false;
   let retryTimer: number | null = null;
   let retryCount = 0;
+  let guardRetryTimer: number | null = null;
+  let guardRetryCount = 0;
+  let audioTrackOriginalForced = false;
+  let lastNotifiedAutoDubVideoId: string | null = null;
+  let ambientObserver: MutationObserver | null = null;
+  let observedWatchFlexy: Element | null = null;
+
+  interface WrappedPlayerMethods {
+    setDrcUserPreference?: (pref: number | boolean) => void;
+    setVoiceBoostUserPreference?: (pref: number | boolean) => void;
+    updateCinematicSettings?: (...args: unknown[]) => unknown;
+  }
+  const wrappedPlayers = new WeakMap<YouTubeMoviePlayerLike, WrappedPlayerMethods>();
 
   const getCodecConfig = (): CodecLockSettings => config?.codec ?? DEFAULT_CODEC_SETTINGS;
   const getQualityConfig = (): QualityLockSettings => config?.quality ?? DEFAULT_QUALITY_SETTINGS;
+  const getGuardsConfig = (): PlaybackGuardsSettings =>
+    config?.playbackGuards ?? DEFAULT_PLAYBACK_GUARDS_LOCAL;
+
+  // -------------------------------------------------------------------------
+  // 0. Pre-boot Playback Guards (localStorage + instant Ambient Mode CSS)
+  // -------------------------------------------------------------------------
+  const syncAmbientGuardStyle = (disableAmbientMode: boolean): void => {
+    if (typeof document === 'undefined') return;
+    const existing = document.getElementById(YTPP_AMBIENT_STYLE_ID);
+    if (disableAmbientMode) {
+      if (!existing) {
+        const style = document.createElement('style');
+        style.id = YTPP_AMBIENT_STYLE_ID;
+        style.textContent = YT_AMBIENT_GUARD_CSS;
+        (document.head ?? document.documentElement)?.appendChild(style);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  };
+
+  const applyPreBootGuards = (): void => {
+    const guards = getGuardsConfig();
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        applyYtPlayerStorageGuards(window.localStorage, guards);
+      }
+    } catch {
+      // ignore localStorage access failures
+    }
+    syncAmbientGuardStyle(guards.disableAmbientMode);
+  };
+
+  applyPreBootGuards();
 
   // -------------------------------------------------------------------------
   // 1. Synchronous Codec Blocking Hooks (before YouTube player scripts run)
@@ -204,6 +280,328 @@ export function initMainWorldQualityCodecBridge(options?: {
     if (retryTimer !== null) {
       window.clearTimeout(retryTimer);
       retryTimer = null;
+    }
+  };
+
+  const clearGuardRetryTimer = (): void => {
+    if (guardRetryTimer !== null) {
+      window.clearTimeout(guardRetryTimer);
+      guardRetryTimer = null;
+    }
+  };
+
+  const disableCheckedSettingsMenuItem = (
+    guard: 'stableVolume' | 'ambientMode' | 'voiceBoost',
+  ): void => {
+    if (typeof document === 'undefined') return;
+    const items = document.querySelectorAll<HTMLElement>(
+      '.ytp-settings-menu .ytp-menuitem[aria-checked="true"]',
+    );
+    for (const item of items) {
+      const label =
+        item.querySelector<HTMLElement>('.ytp-menuitem-label')?.textContent ??
+        item.getAttribute('aria-label') ??
+        item.textContent ??
+        '';
+      if (matchesGuardMenuItem(label, guard)) {
+        try {
+          item.click();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  };
+
+  const dispatchGuardEvent = (payload: GuardNotificationPayload): void => {
+    try {
+      window.dispatchEvent(
+        new CustomEvent(YTPP_GUARD_EVENT, {
+          detail: JSON.stringify(payload),
+        }),
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const stopAmbientObserver = (): void => {
+    if (ambientObserver) {
+      ambientObserver.disconnect();
+      ambientObserver = null;
+    }
+    observedWatchFlexy = null;
+  };
+
+  const syncAmbientFlexyObserver = (disableAmbientMode: boolean): void => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (!disableAmbientMode) {
+      stopAmbientObserver();
+      return;
+    }
+    const watchFlexy = document.querySelector<HTMLElement & { isCinematicLightingEnabled?: boolean }>(
+      'ytd-watch-flexy',
+    );
+    if (!watchFlexy) return;
+
+    if (watchFlexy.hasAttribute('ambient-mode-enabled')) {
+      watchFlexy.removeAttribute('ambient-mode-enabled');
+    }
+    if ('isCinematicLightingEnabled' in watchFlexy) {
+      try {
+        watchFlexy.isCinematicLightingEnabled = false;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (observedWatchFlexy === watchFlexy && ambientObserver) return;
+    stopAmbientObserver();
+
+    observedWatchFlexy = watchFlexy;
+    ambientObserver = new MutationObserver(() => {
+      if (getGuardsConfig().disableAmbientMode && watchFlexy.hasAttribute('ambient-mode-enabled')) {
+        watchFlexy.removeAttribute('ambient-mode-enabled');
+      }
+    });
+    ambientObserver.observe(watchFlexy, {
+      attributes: true,
+      attributeFilter: ['ambient-mode-enabled'],
+    });
+  };
+
+  const wrapPlayerGuardMethods = (player: YouTubeMoviePlayerLike): void => {
+    if (wrappedPlayers.has(player)) return;
+    const originals: WrappedPlayerMethods = {};
+
+    if (typeof player.setDrcUserPreference === 'function') {
+      const orig = player.setDrcUserPreference;
+      originals.setDrcUserPreference = orig;
+      player.setDrcUserPreference = function ytppSetDrcUserPreference(pref: number | boolean): void {
+        if (getGuardsConfig().disableStableVolume) {
+          return orig.call(this, 0);
+        }
+        return orig.call(this, pref);
+      };
+    }
+
+    if (typeof player.setVoiceBoostUserPreference === 'function') {
+      const orig = player.setVoiceBoostUserPreference;
+      originals.setVoiceBoostUserPreference = orig;
+      player.setVoiceBoostUserPreference = function ytppSetVoiceBoostUserPreference(
+        pref: number | boolean,
+      ): void {
+        if (getGuardsConfig().disableVoiceBoost) {
+          return orig.call(this, 0);
+        }
+        return orig.call(this, pref);
+      };
+    }
+
+    if (typeof player.updateCinematicSettings === 'function') {
+      const orig = player.updateCinematicSettings;
+      originals.updateCinematicSettings = orig;
+      player.updateCinematicSettings = function ytppUpdateCinematicSettings(
+        ...args: unknown[]
+      ): unknown {
+        if (getGuardsConfig().disableAmbientMode) {
+          return undefined;
+        }
+        return orig.apply(this, args);
+      };
+    }
+
+    wrappedPlayers.set(player, originals);
+  };
+
+  const unwrapPlayerGuardMethods = (player: YouTubeMoviePlayerLike | null): void => {
+    if (!player) return;
+    const originals = wrappedPlayers.get(player);
+    if (!originals) return;
+    if (originals.setDrcUserPreference) {
+      player.setDrcUserPreference = originals.setDrcUserPreference;
+    }
+    if (originals.setVoiceBoostUserPreference) {
+      player.setVoiceBoostUserPreference = originals.setVoiceBoostUserPreference;
+    }
+    if (originals.updateCinematicSettings) {
+      player.updateCinematicSettings = originals.updateCinematicSettings;
+    }
+    wrappedPlayers.delete(player);
+  };
+
+  /**
+   * Enforce Stable Volume, Ambient Mode, Voice Boost, and Auto-Dubbed audio guards on `#movie_player`.
+   * Returns `true` if audio tracks were already available/checked (no further polling needed).
+   */
+  const enforceGuardsInternal = (): boolean => {
+    const guards = getGuardsConfig();
+    syncAmbientGuardStyle(guards.disableAmbientMode);
+    syncAmbientFlexyObserver(guards.disableAmbientMode);
+
+    const player = findMoviePlayer();
+    if (!player) return false;
+
+    wrapPlayerGuardMethods(player);
+
+    // 1. Block Stable Volume (DRC)
+    if (guards.disableStableVolume) {
+      try {
+        if (typeof player.setDrcUserPreference === 'function') {
+          const currentPref =
+            typeof player.getDrcUserPreference === 'function'
+              ? player.getDrcUserPreference()
+              : 1;
+          if (!isDisabledUserPrefValue(currentPref)) {
+            player.setDrcUserPreference(0);
+          }
+        }
+      } catch {
+        // ignore
+      }
+      try {
+        player.setDrcAudioEnabled?.(false);
+      } catch {
+        // ignore
+      }
+      try {
+        player.setOption?.('drc', 'enabled', false);
+      } catch {
+        // ignore
+      }
+      disableCheckedSettingsMenuItem('stableVolume');
+    }
+
+    // 2. Block Ambient Mode (Cinematic Lighting)
+    if (guards.disableAmbientMode) {
+      try {
+        player.setCinematicLightingEnabled?.(false);
+      } catch {
+        // ignore
+      }
+      disableCheckedSettingsMenuItem('ambientMode');
+    }
+
+    // 3. Block Voice Boost
+    if (guards.disableVoiceBoost) {
+      try {
+        if (typeof player.setVoiceBoostUserPreference === 'function') {
+          const currentPref =
+            typeof player.getVoiceBoostUserPreference === 'function'
+              ? player.getVoiceBoostUserPreference()
+              : 1;
+          if (!isDisabledUserPrefValue(currentPref)) {
+            player.setVoiceBoostUserPreference(0);
+          }
+        }
+      } catch {
+        // ignore
+      }
+      try {
+        player.setVoiceBoostEnabled?.(false);
+      } catch {
+        // ignore
+      }
+      try {
+        player.setOption?.('audio', 'voiceBoost', false);
+      } catch {
+        // ignore
+      }
+      try {
+        player.setAudioEffect?.('none');
+      } catch {
+        // ignore
+      }
+      disableCheckedSettingsMenuItem('voiceBoost');
+    }
+
+    // 4. Block Auto-Dubbed Videos (Force Original Audio) & avoid DRC audio track
+    if (!guards.blockAutoDubbed && !guards.disableStableVolume) {
+      return true;
+    }
+
+    if (manualAudioOverrideActive) {
+      return true;
+    }
+
+    if (typeof player.getAvailableAudioTracks !== 'function') {
+      return false;
+    }
+
+    let tracks: unknown[] = [];
+    let currentTrack: unknown = null;
+    try {
+      tracks = player.getAvailableAudioTracks() ?? [];
+      currentTrack = typeof player.getAudioTrack === 'function' ? player.getAudioTrack() : null;
+    } catch {
+      return false;
+    }
+
+    if (tracks.length === 0) {
+      return false;
+    }
+
+    const selection = selectPreferredAudioTrack(tracks, currentTrack, {
+      blockAutoDubbed: guards.blockAutoDubbed,
+      disableStableVolume: guards.disableStableVolume,
+    });
+
+    if (
+      selection &&
+      (typeof player.setAudioTrack === 'function' ||
+        (typeof player.setAudioTrackById === 'function' && selection.meta.id))
+    ) {
+      const fromMeta = currentTrack ? extractTrackMetadata(currentTrack) : null;
+      try {
+        if (typeof player.setAudioTrack === 'function') {
+          player.setAudioTrack(selection.track);
+        } else if (typeof player.setAudioTrackById === 'function' && selection.meta.id) {
+          player.setAudioTrackById(selection.meta.id);
+        }
+        if (selection.reason === 'auto-dubbed') {
+          audioTrackOriginalForced = true;
+          const vid = getCurrentVideoId(player) ?? '__unknown__';
+          if (lastNotifiedAutoDubVideoId !== vid) {
+            lastNotifiedAutoDubVideoId = vid;
+            dispatchGuardEvent({
+              kind: 'auto-dubbed-switched',
+              fromTrackName: fromMeta?.name || null,
+              toTrackName: selection.meta.name || null,
+            });
+          }
+        } else if (selection.reason === 'drc') {
+          dispatchGuardEvent({
+            kind: 'drc-switched',
+            fromTrackName: fromMeta?.name || null,
+            toTrackName: selection.meta.name || null,
+          });
+        }
+      } catch {
+        // ignore transient player track-switch errors
+      }
+    }
+
+    return true;
+  };
+
+  const enforceGuardsNow = (): void => {
+    enforceGuardsInternal();
+  };
+
+  const scheduleGuardEnforcement = (resetRetries = false): void => {
+    if (resetRetries) guardRetryCount = 0;
+    clearGuardRetryTimer();
+
+    const settled = enforceGuardsInternal();
+    if (settled) return;
+
+    if (guardRetryCount < 8) {
+      guardRetryCount++;
+      guardRetryTimer = window.setTimeout(() => {
+        guardRetryTimer = null;
+        attachPlayerListeners();
+        scheduleGuardEnforcement(false);
+      }, 450);
     }
   };
 
@@ -316,13 +714,17 @@ export function initMainWorldQualityCodecBridge(options?: {
       if (vid && vid !== currentVideoId) {
         currentVideoId = vid;
         manualOverrideActive = false;
+        manualAudioOverrideActive = false;
+        audioTrackOriginalForced = false;
       }
       scheduleQualityLock(true);
+      scheduleGuardEnforcement(true);
     }
   };
 
   const detachPlayerListeners = (): void => {
     if (!attachedPlayer) return;
+    unwrapPlayerGuardMethods(attachedPlayer);
     try {
       attachedPlayer.removeEventListener('onPlaybackQualityChange', onPlaybackQualityChange as EventListener);
       attachedPlayer.removeEventListener('onStateChange', onStateChange as EventListener);
@@ -343,6 +745,8 @@ export function initMainWorldQualityCodecBridge(options?: {
     if (vid && vid !== currentVideoId) {
       currentVideoId = vid;
       manualOverrideActive = false;
+      manualAudioOverrideActive = false;
+      audioTrackOriginalForced = false;
     }
 
     try {
@@ -353,12 +757,37 @@ export function initMainWorldQualityCodecBridge(options?: {
     }
   };
 
-  // Detect manual quality selection clicks inside `.ytp-settings-menu`
+  // Detect manual quality / audio track selection clicks inside `.ytp-settings-menu`
   const onDocumentClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== 'function') return;
-    if (target.closest('.ytp-settings-menu, .ytp-quality-menu')) {
+    const settingsMenu = target.closest('.ytp-settings-menu, .ytp-quality-menu');
+    if (settingsMenu) {
       lastManualMenuClickMs = Date.now();
+      // If user clicks inside an audio track submenu item (isTrusted or explicit manual selection),
+      // respect their choice for the remainder of this video!
+      const menuItem = target.closest<HTMLElement>('.ytp-menuitem');
+      const panelTitle =
+        settingsMenu.querySelector<HTMLElement>('.ytp-panel-title')?.textContent ?? '';
+      if (
+        menuItem &&
+        (/audio\s*track|오디오\s*트랙|音轨|音声トラック|pista\s+de\s+audio|piste\s+audio/i.test(
+          panelTitle,
+        ) ||
+          menuItem.getAttribute('role') === 'menuitemradio')
+      ) {
+        // Only mark manual audio override if panel is audio track menu (not quality/speed)
+        if (
+          /audio\s*track|오디오\s*트랙|音轨|音声トラック|pista\s+de\s+audio|piste\s+audio/i.test(
+            panelTitle,
+          ) ||
+          /original|dubbed|english|spanish|french|german|japanese|korean|hindi|portuguese/i.test(
+            menuItem.textContent ?? '',
+          )
+        ) {
+          manualAudioOverrideActive = true;
+        }
+      }
     }
   };
 
@@ -368,9 +797,13 @@ export function initMainWorldQualityCodecBridge(options?: {
     if (vid !== currentVideoId) {
       currentVideoId = vid;
       manualOverrideActive = false;
+      manualAudioOverrideActive = false;
+      audioTrackOriginalForced = false;
+      clearGuardRetryTimer();
     }
     attachPlayerListeners();
     scheduleQualityLock(true);
+    scheduleGuardEnforcement(true);
   };
 
   // -------------------------------------------------------------------------
@@ -386,6 +819,7 @@ export function initMainWorldQualityCodecBridge(options?: {
     let qualityLevel: string | null = null;
     let qualityLabel: string | null = null;
     let availableLevels: string[] | null = null;
+    let audioTrackName: string | null = null;
 
     if (player) {
       try {
@@ -415,9 +849,18 @@ export function initMainWorldQualityCodecBridge(options?: {
       } catch {
         availableLevels = null;
       }
+      try {
+        if (typeof player.getAudioTrack === 'function') {
+          const trackMeta = extractTrackMetadata(player.getAudioTrack());
+          audioTrackName = trackMeta.name || null;
+        }
+      } catch {
+        audioTrackName = null;
+      }
     }
 
-    return parsePlayerMediaInfo({
+    const guards = getGuardsConfig();
+    const baseInfo = parsePlayerMediaInfo({
       stats,
       qualityLevel,
       qualityLabel,
@@ -425,6 +868,15 @@ export function initMainWorldQualityCodecBridge(options?: {
       videoWidth: video?.videoWidth,
       videoHeight: video?.videoHeight,
     });
+
+    return {
+      ...baseInfo,
+      audioTrackName,
+      audioTrackOriginalForced,
+      stableVolumeDisabled: guards.disableStableVolume,
+      ambientModeDisabled: guards.disableAmbientMode,
+      voiceBoostDisabled: guards.disableVoiceBoost,
+    };
   };
 
   const onConfigEvent = (event: Event): void => {
@@ -435,6 +887,7 @@ export function initMainWorldQualityCodecBridge(options?: {
 
     const prevTarget = config?.resolvedTargetQuality;
     const prevEnabled = config?.quality.enabled;
+    const prevAutoDub = config?.playbackGuards?.blockAutoDubbed;
     config = validated;
 
     // Reset manual override if user explicitly changed quality lock settings via YTPP
@@ -445,13 +898,20 @@ export function initMainWorldQualityCodecBridge(options?: {
       manualOverrideActive = false;
     }
 
-    // Ensure codec blocks compute cleanly (warm/validate)
+    // Reset manual audio override if user explicitly re-enabled auto-dub blocking
+    if (validated.playbackGuards?.blockAutoDubbed && !prevAutoDub) {
+      manualAudioOverrideActive = false;
+    }
+
+    // Ensure codec blocks & pre-boot guards sync cleanly
     resolveCodecBlocks(validated.codec);
+    applyPreBootGuards();
 
     attachPlayerListeners();
     if (validated.quality.enabled) {
       scheduleQualityLock(true);
     }
+    scheduleGuardEnforcement(true);
   };
 
   const onQueryMediaEvent = (event: Event): void => {
@@ -469,6 +929,7 @@ export function initMainWorldQualityCodecBridge(options?: {
   const onDomReady = (): void => {
     attachPlayerListeners();
     scheduleQualityLock(true);
+    scheduleGuardEnforcement(true);
   };
 
   window.addEventListener(YTPP_QC_CONFIG_EVENT, onConfigEvent);
@@ -486,10 +947,14 @@ export function initMainWorldQualityCodecBridge(options?: {
   const handle: MainWorldBridgeHandle = {
     getConfig: () => config,
     applyQualityNow,
+    enforceGuardsNow,
     getMediaInfo,
     destroy: () => {
       clearRetryTimer();
+      clearGuardRetryTimer();
+      stopAmbientObserver();
       detachPlayerListeners();
+      syncAmbientGuardStyle(false);
       window.removeEventListener(YTPP_QC_CONFIG_EVENT, onConfigEvent);
       window.removeEventListener(YTPP_QC_QUERY_MEDIA_EVENT, onQueryMediaEvent);
       window.removeEventListener('yt-navigate-finish', onNavigate);

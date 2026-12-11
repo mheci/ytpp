@@ -47,6 +47,8 @@ describe('PopupApp UI', () => {
       fps: 60,
       isHdr: true,
       resolution: '1920x1080',
+      audioTrackName: 'English (original)',
+      audioTrackOriginalForced: true,
     },
   };
 
@@ -106,7 +108,7 @@ describe('PopupApp UI', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '1.0.0' }),
+        getManifest: () => ({ version: '1.2.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           runtimeMessages.push(msg);
           switch (msg.type) {
@@ -144,6 +146,16 @@ describe('PopupApp UI', () => {
                 currentSettings,
               );
               return { ok: true, data: currentSettings };
+            case 'FEED_BLOCK_CHANNEL':
+              currentSettings = deepMergeSettings(
+                {
+                  feedFilters: {
+                    blockedChannels: [...currentSettings.feedFilters.blockedChannels, msg.channel],
+                  },
+                },
+                currentSettings,
+              );
+              return { ok: true, data: currentSettings };
             default:
               return { ok: true, data: { ok: true } };
           }
@@ -169,6 +181,13 @@ describe('PopupApp UI', () => {
               ok: true,
               data: { ok: true, preset: msg.preset ?? 'auto', reloadRecommended: true },
             };
+          }
+          if (msg.type === 'UI_SET_PLAYBACK_GUARDS') {
+            currentSettings = deepMergeSettings(
+              { enhancer: { playbackGuards: msg.guards } },
+              currentSettings,
+            );
+            return { ok: true, data: { ok: true, guards: currentSettings.enhancer.playbackGuards } };
           }
           return { ok: true, data: { ok: true } };
         }),
@@ -209,9 +228,43 @@ describe('PopupApp UI', () => {
     expect(container.textContent).toContain('Precision Firefox WebExtension Engineering');
     expect(container.textContent).toContain('1080p60 • VP9 • Opus');
     expect(container.textContent).toContain('HDR');
+    expect(container.textContent).toContain('Original Audio');
+    expect(container.textContent).toContain('No Stable Vol');
+    expect(container.textContent).toContain('No Ambient');
+    expect(container.textContent).toContain('No Voice Boost');
+    expect(container.textContent).toContain('No Auto-Dub');
     expect(container.textContent).toContain('Clean Focus');
     expect(container.textContent).toContain('Zen Study');
     expect(container.textContent).toContain('14 · 7m');
+
+    // Toggle "No Auto-Dub" guard pill -> sends UI_SET_PLAYBACK_GUARDS
+    const autoDubBtn = Array.from(container.querySelectorAll('.ytpp-guard-pill')).find((b) =>
+      b.textContent?.includes('No Auto-Dub'),
+    ) as HTMLButtonElement | undefined;
+    expect(autoDubBtn).toBeTruthy();
+    expect(autoDubBtn!.getAttribute('aria-pressed')).toBe('true');
+    autoDubBtn!.click();
+    await flushUi();
+    expect(
+      tabMessages.some(
+        (m) => m.type === 'UI_SET_PLAYBACK_GUARDS' && m.guards.blockAutoDubbed === false,
+      ),
+    ).toBe(true);
+    expect(currentSettings.enhancer.playbackGuards.blockAutoDubbed).toBe(false);
+
+    // Click 1-click "Block Ch" button -> sends FEED_BLOCK_CHANNEL
+    const blockChBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Block Ch'),
+    ) as HTMLButtonElement | undefined;
+    expect(blockChBtn).toBeTruthy();
+    blockChBtn!.click();
+    await flushUi();
+    expect(
+      runtimeMessages.some(
+        (m) => m.type === 'FEED_BLOCK_CHANNEL' && m.channel.identifier === 'UCstudio123',
+      ),
+    ).toBe(true);
+    expect(container.textContent).toContain('Blocked');
 
     // Change Quality Lock dropdown -> sends UI_SET_QUALITY
     const qualitySelect = container.querySelector('#ytpp-popup-quality') as HTMLSelectElement | null;

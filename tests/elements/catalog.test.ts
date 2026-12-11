@@ -3,6 +3,7 @@ import {
   applyPresetToSettings,
   BUILT_IN_PRESETS,
   BUILT_IN_PRESETS_BY_ID,
+  compileElementCss,
   createCustomPreset,
   createDefaultElementControllerSettings,
   ELEMENT_CATALOG,
@@ -107,6 +108,90 @@ describe('Element Controller Catalog Integrity', () => {
 
     const empty = searchElementRules('', 'popups');
     expect(empty.length).toBe(getRulesByCategory('popups').length);
+  });
+
+  it('includes v1.2 auto-dubbed rules and keeps player_ambient_mode intact', () => {
+    const homeAutoDubbed = ELEMENT_CATALOG_BY_ID.get('home_auto_dubbed_videos');
+    expect(homeAutoDubbed).toBeDefined();
+    expect(homeAutoDubbed!.category).toBe('home');
+    expect(homeAutoDubbed!.pageScopes).toEqual(['home', 'search', 'subscriptions']);
+    expect(homeAutoDubbed!.cssMode).toBe('hide');
+    expect(homeAutoDubbed!.selectors.some((s) => s.includes('Auto-dubbed'))).toBe(true);
+
+    const watchAutoDubbed = ELEMENT_CATALOG_BY_ID.get('watch_auto_dubbed_badge');
+    expect(watchAutoDubbed).toBeDefined();
+    expect(watchAutoDubbed!.category).toBe('watch_info');
+    expect(watchAutoDubbed!.pageScopes).toEqual(['watch']);
+    expect(watchAutoDubbed!.cssMode).toBe('hide');
+    expect(watchAutoDubbed!.selectors).toContain('#auto-dubbed-badge');
+
+    const ambient = ELEMENT_CATALOG_BY_ID.get('player_ambient_mode');
+    expect(ambient).toBeDefined();
+    expect(ambient!.category).toBe('player');
+
+    const dubbedMatches = searchElementRules('auto-dubbed');
+    expect(dubbedMatches.map((r) => r.id)).toContain('home_auto_dubbed_videos');
+    expect(dubbedMatches.map((r) => r.id)).toContain('watch_auto_dubbed_badge');
+
+    const compiled = compileElementCss({
+      ...createDefaultElementControllerSettings(),
+      enabledRuleIds: ['home_auto_dubbed_videos', 'watch_auto_dubbed_badge'],
+    });
+    expect(compiled).toContain('ytd-rich-item-renderer:has([aria-label*="Auto-dubbed" i])');
+    expect(compiled).toContain('#auto-dubbed-badge');
+  });
+
+  it('includes v1.2 YourTube parity polish rules with valid custom declarations and CSS compilation', () => {
+    const expectedIds = [
+      'header_static_non_sticky',
+      'home_unclamp_titles',
+      'player_gradient_vignette',
+      'player_double_tap_overlay',
+      'watch_ai_ask_button',
+      'watch_ai_summaries_shelf',
+    ] as const;
+
+    for (const id of expectedIds) {
+      expect(ELEMENT_CATALOG_BY_ID.has(id)).toBe(true);
+    }
+
+    const staticHeader = ELEMENT_CATALOG_BY_ID.get('header_static_non_sticky')!;
+    expect(staticHeader.category).toBe('header');
+    expect(staticHeader.pageScopes).toEqual(['global']);
+    expect(staticHeader.cssMode).toBe('custom');
+
+    const unclampTitles = ELEMENT_CATALOG_BY_ID.get('home_unclamp_titles')!;
+    expect(unclampTitles.category).toBe('home');
+    expect(unclampTitles.pageScopes).toEqual(['home', 'search', 'subscriptions', 'channel', 'watch']);
+    expect(unclampTitles.cssMode).toBe('custom');
+
+    const vignette = ELEMENT_CATALOG_BY_ID.get('player_gradient_vignette')!;
+    expect(vignette.category).toBe('player');
+    expect(vignette.selectors).toEqual(['.ytp-gradient-top', '.ytp-gradient-bottom']);
+
+    const doubleTap = ELEMENT_CATALOG_BY_ID.get('player_double_tap_overlay')!;
+    expect(doubleTap.category).toBe('player');
+    expect(doubleTap.selectors).toEqual(['.ytp-doubletap-ui-legacy', '.ytp-doubletap-ui']);
+
+    const aiAsk = ELEMENT_CATALOG_BY_ID.get('watch_ai_ask_button')!;
+    expect(aiAsk.category).toBe('watch_info');
+    expect(aiAsk.pageScopes).toEqual(['watch']);
+
+    const aiSummaries = ELEMENT_CATALOG_BY_ID.get('watch_ai_summaries_shelf')!;
+    expect(aiSummaries.category).toBe('watch_info');
+    expect(aiSummaries.pageScopes).toEqual(['watch']);
+
+    const compiled = compileElementCss({
+      ...createDefaultElementControllerSettings(),
+      enabledRuleIds: [...expectedIds],
+    });
+    expect(compiled).toContain('#masthead-container.ytd-app');
+    expect(compiled).toContain('position: absolute !important;');
+    expect(compiled).toContain('-webkit-line-clamp: unset !important;');
+    expect(compiled).toContain('.ytp-gradient-top');
+    expect(compiled).toContain('.ytp-doubletap-ui');
+    expect(compiled).toContain('button[aria-label="Ask"]');
+    expect(compiled).toContain('ytd-video-summary-renderer');
   });
 });
 

@@ -12,7 +12,7 @@ This document describes how to reproducibly build **YTPP — Prism for YouTube**
 
 1. Extract the source archive into a clean directory and enter it:
    ```bash
-   unzip ytpp-source-v1.1.0.zip -d ytpp-src
+   unzip ytpp-source-v1.2.0.zip -d ytpp-src
    cd ytpp-src
    ```
 

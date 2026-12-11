@@ -247,6 +247,19 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     defaultEnabled: false,
     tags: ['header', 'gradient', 'border', 'frosted', 'glass'],
   },
+  {
+    id: 'header_static_non_sticky',
+    name: 'Non-Sticky (Static) Top Header',
+    description:
+      'Unpins the top YouTube masthead so it scrolls away naturally with the page instead of staying fixed.',
+    category: 'header',
+    pageScopes: ['global'],
+    selectors: ['#masthead-container.ytd-app'],
+    cssMode: 'custom',
+    customDeclaration: 'position: absolute !important;',
+    defaultEnabled: false,
+    tags: ['header', 'static', 'non-sticky', 'unpin', 'masthead', 'scroll'],
+  },
 
   // =========================================================================
   // 2. SIDEBAR (Left Guide & Mini Guide) — 17 rules
@@ -860,6 +873,52 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     defaultEnabled: false,
     tags: ['home', 'sponsored', 'ad', 'promoted'],
   },
+  {
+    id: 'home_auto_dubbed_videos',
+    name: 'Auto-Dubbed Video Cards in Feeds',
+    description:
+      'Hides video cards across Home, Search, Subscriptions, and Up Next that carry an "Auto-dubbed" audio badge.',
+    category: 'home',
+    pageScopes: ['home', 'search', 'subscriptions'],
+    selectors: [
+      'ytd-rich-item-renderer:has([aria-label*="Auto-dubbed" i])',
+      'ytd-video-renderer:has([aria-label*="Auto-dubbed" i])',
+      'ytd-grid-video-renderer:has([aria-label*="Auto-dubbed" i])',
+      'ytd-compact-video-renderer:has([aria-label*="Auto-dubbed" i])',
+      'ytd-rich-item-renderer:has(yt-badge-shape[aria-label*="Auto-dubbed" i])',
+      'ytd-rich-item-renderer:has(badge-shape[aria-label*="Auto-dubbed" i])',
+      'ytd-rich-item-renderer:has(.badge-style-type-simple[aria-label*="Auto-dubbed" i])',
+      'ytd-video-renderer:has(.badge-style-type-simple[aria-label*="Auto-dubbed" i])',
+      'ytd-rich-item-renderer:has([title*="Auto-dubbed" i])',
+      'ytd-video-renderer:has([title*="Auto-dubbed" i])',
+      'ytd-compact-video-renderer:has([title*="Auto-dubbed" i])',
+    ],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['home', 'auto-dubbed', 'dubbed', 'audio', 'translation', 'ai dub'],
+  },
+  {
+    id: 'home_unclamp_titles',
+    name: 'Unclamp Full Video Titles (No Ellipsis)',
+    description:
+      'Removes 2-line truncation on feed, search, channel, and sidebar video titles so full titles are readable without "...".',
+    category: 'home',
+    pageScopes: ['home', 'search', 'subscriptions', 'channel', 'watch'],
+    selectors: [
+      '#video-title.ytd-rich-grid-media',
+      '#video-title.ytd-video-renderer',
+      '#video-title.ytd-compact-video-renderer',
+      '#video-title.ytd-grid-video-renderer',
+      'a#video-title-link',
+      'yt-lockup-metadata-view-model .yt-lockup-metadata-view-model-wiz__title',
+      'yt-lockup-metadata-view-model .yt-lockup-metadata-view-model__title',
+    ],
+    cssMode: 'custom',
+    customDeclaration:
+      'max-height: none !important; -webkit-line-clamp: unset !important; overflow: visible !important;',
+    defaultEnabled: false,
+    tags: ['home', 'titles', 'unclamp', 'truncate', 'ellipsis', 'full title', 'readability'],
+  },
 
   // =========================================================================
   // 4. PLAYER (Video Player Chrome) — 25 rules
@@ -1149,6 +1208,30 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     defaultEnabled: false,
     tags: ['player', 'bezel', 'animation', 'spinner'],
   },
+  {
+    id: 'player_gradient_vignette',
+    name: 'Player Top & Bottom Gradient Vignettes',
+    description:
+      'Removes both the top and bottom dark vignette shadows overlaid on the video player when controls appear.',
+    category: 'player',
+    pageScopes: ['watch'],
+    selectors: ['.ytp-gradient-top', '.ytp-gradient-bottom'],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['player', 'gradient', 'vignette', 'shadow', 'overlay'],
+  },
+  {
+    id: 'player_double_tap_overlay',
+    name: 'Double-Tap Seek Ripple Overlay',
+    description:
+      'Hides the animated double-tap seek ripple and rewind/forward bezel overlay on the player.',
+    category: 'player',
+    pageScopes: ['watch'],
+    selectors: ['.ytp-doubletap-ui-legacy', '.ytp-doubletap-ui'],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['player', 'double tap', 'seek', 'ripple', 'overlay', 'bezel'],
+  },
 
   // =========================================================================
   // 5. WATCH_INFO (Watch Page — Below Player) — 20 rules
@@ -1411,6 +1494,58 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
     cssMode: 'hide',
     defaultEnabled: false,
     tags: ['watch', 'creator', 'badges', 'verified'],
+  },
+  {
+    id: 'watch_auto_dubbed_badge',
+    name: '"Auto-Dubbed" Audio Badge & Notice on Watch Page',
+    description:
+      'Hides the "Auto-dubbed" badge chip and auto-dubbed audio-track notice banner on watch pages.',
+    category: 'watch_info',
+    pageScopes: ['watch'],
+    selectors: [
+      '#auto-dubbed-badge',
+      'ytd-watch-metadata #auto-dubbed-badge',
+      'ytd-watch-metadata ytd-badge-supported-renderer:has([aria-label*="Auto-dubbed" i])',
+      'ytd-watch-metadata yt-badge-shape[aria-label*="Auto-dubbed" i]',
+      'ytd-watch-metadata badge-shape[aria-label*="Auto-dubbed" i]',
+      'ytd-watch-flexy ytd-metadata-row-renderer:has([aria-label*="Auto-dubbed" i])',
+    ],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['watch', 'auto-dubbed', 'dubbed', 'badge', 'audio', 'notice'],
+  },
+  {
+    id: 'watch_ai_ask_button',
+    name: 'AI "Ask" Button Below Player',
+    description:
+      'Hides YouTube\'s conversational AI "Ask" action pill below the video player.',
+    category: 'watch_info',
+    pageScopes: ['watch'],
+    selectors: [
+      'button[aria-label="Ask"]',
+      'yt-button-view-model:has(button[aria-label="Ask"])',
+      '#flexible-item-buttons yt-button-view-model:has([aria-label*="Ask" i])',
+    ],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['watch', 'ai', 'ask', 'gemini', 'button', 'clutter'],
+  },
+  {
+    id: 'watch_ai_summaries_shelf',
+    name: 'AI Video & Comment Topic Summaries',
+    description:
+      'Hides YouTube AI-generated video summary cards and AI comment topic summary shelves.',
+    category: 'watch_info',
+    pageScopes: ['watch'],
+    selectors: [
+      'ytd-expandable-metadata-renderer:has([aria-label*="AI" i])',
+      '#video-summary',
+      'ytd-video-summary-renderer',
+      'ytd-comments-entry-point-header-renderer:has([aria-label*="Topics" i])',
+    ],
+    cssMode: 'hide',
+    defaultEnabled: false,
+    tags: ['watch', 'ai', 'summary', 'summaries', 'topics', 'comments', 'clutter'],
   },
 
   // =========================================================================

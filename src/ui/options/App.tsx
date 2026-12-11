@@ -69,15 +69,15 @@ const NAV_ITEMS: readonly NavMeta[] = [
   {
     id: 'elements',
     label: 'Element Controller',
-    title: 'Element Controller Studio',
-    description: 'Zero-FOUC presets, 120+ YouTube interface toggles, Home grid columns, and safe custom CSS rules.',
+    title: 'Element Controller & Feed Filters',
+    description: 'Zero-FOUC presets, 176+ YouTube UI toggles, Feed Content Filters, Home grid columns, and custom CSS rules.',
     icon: () => <IconLayers size={16} />,
   },
   {
     id: 'enhancer',
     label: 'Power Enhancer',
-    title: 'Power Enhancer, Quality & Codec Lock',
-    description: 'Playback quality & codec lock, speed memory, Web Audio studio, De-Clickbait, and shortcuts.',
+    title: 'Power Enhancer, Quality, Codec & Guards',
+    description: 'Playback quality & codec lock, audio/visual playback guards, speed memory, Web Audio studio, and shortcuts.',
     icon: () => <IconZap size={16} />,
   },
   {

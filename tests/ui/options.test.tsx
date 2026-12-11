@@ -117,7 +117,7 @@ describe('OptionsApp Dashboard UI', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '1.1.0' }),
+        getManifest: () => ({ version: '1.2.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           switch (msg.type) {
             case 'SETTINGS_GET':
@@ -285,6 +285,40 @@ describe('OptionsApp Dashboard UI', () => {
     selectorInput.dispatchEvent(new Event('input', { bubbles: true }));
     await flushUi();
     expect(container.textContent).toContain('Valid selector:');
+
+    // Feed Content Filters: add blocked channel, add keyword, toggle Hide Live Streams
+    expect(container.textContent).toContain('Feed Content Filters');
+    const chInput = container.querySelector('#ytpp-ff-channel-input') as HTMLInputElement;
+    chInput.value = '@spamchannel';
+    chInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushUi();
+    const blockBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Block',
+    );
+    expect(blockBtn).toBeTruthy();
+    blockBtn!.click();
+    await flushUi();
+    expect(
+      currentSettings.feedFilters.blockedChannels.some((c) => c.identifier === '@spamchannel'),
+    ).toBe(true);
+
+    const kwInput = container.querySelector('#ytpp-ff-kw-input') as HTMLInputElement;
+    kwInput.value = 'clickbait';
+    kwInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushUi();
+    const addKwBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Add',
+    );
+    expect(addKwBtn).toBeTruthy();
+    addKwBtn!.click();
+    await flushUi();
+    expect(currentSettings.feedFilters.blockedKeywords).toContain('clickbait');
+
+    const hideLiveToggle = container.querySelector('#ytpp-ff-live') as HTMLInputElement;
+    hideLiveToggle.checked = true;
+    hideLiveToggle.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.feedFilters.hideLiveStreams).toBe(true);
   });
 
   it('renders Power Enhancer with Quality & Codec Lock safety guard and Backup Prism brand card', async () => {
@@ -311,17 +345,59 @@ describe('OptionsApp Dashboard UI', () => {
     await flushUi();
     expect(container.textContent).toContain('Playback Quality Lock');
     expect(container.textContent).toContain('Video Codec Lock');
+    expect(container.textContent).toContain('Audio & Visual Playback Guards');
+    expect(container.textContent).toContain('Block Stable Volume');
+    expect(container.textContent).toContain('Block Ambient Mode');
+    expect(container.textContent).toContain('Block Voice Boost');
+    expect(container.textContent).toContain('Block Auto-Dubbed Videos (Force Original Audio)');
+    expect(container.textContent).toContain('Show Guard Notifications');
     expect(container.textContent).toContain('Saved Per-Channel Quality Overrides (1)');
     expect(container.textContent).toContain('UCmozcrafts');
+
+    // Toggle Block Stable Volume off and verify settings update
+    const stableVolToggle = container.querySelector('#ytpp-guard-stable-vol') as HTMLInputElement | null;
+    expect(stableVolToggle?.checked).toBe(true);
+    stableVolToggle!.checked = false;
+    stableVolToggle!.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.enhancer.playbackGuards.disableStableVolume).toBe(false);
+
+    // Toggle Block Voice Boost off and verify settings update
+    const voiceBoostToggle = container.querySelector('#ytpp-guard-voice-boost') as HTMLInputElement | null;
+    expect(voiceBoostToggle?.checked).toBe(true);
+    voiceBoostToggle!.checked = false;
+    voiceBoostToggle!.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.enhancer.playbackGuards.disableVoiceBoost).toBe(false);
     expect(container.textContent).toContain('Playback Speed Engine');
     expect(container.textContent).toContain('Web Audio Studio');
     expect(container.textContent).toContain('De-Clickbait Studio');
+    expect(container.textContent).toContain('Return YouTube Dislike (RYD)');
+    expect(container.textContent).toContain('Mouse-Wheel Player Controls');
+    expect(container.textContent).toContain('Privacy Link Hygiene');
+    expect(container.textContent).toContain('Playback Quality-of-Life');
     expect(container.textContent).toContain('Alt + K');
     expect(container.textContent).toContain('Alt + [ / ] / \\');
+    expect(container.textContent).toContain('Alt + , / .');
+    expect(container.textContent).toContain('Alt + J');
     expect(container.textContent).toContain('Alt + B');
     expect(container.textContent).toContain('Alt + Shift + E');
     expect(container.textContent).not.toContain('Shift + S');
     expect(container.textContent).not.toContain('Backspace');
+
+    // Toggle RYD off and Channel Default Tab -> videos
+    const rydToggle = container.querySelector('#ytpp-ryd-enabled') as HTMLInputElement;
+    expect(rydToggle.checked).toBe(true);
+    rydToggle.checked = false;
+    rydToggle.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.enhancer.ryd.enabled).toBe(false);
+
+    const chTabSelect = container.querySelector('#ytpp-qol-chtab') as HTMLSelectElement;
+    chTabSelect.value = 'videos';
+    chTabSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushUi();
+    expect(currentSettings.enhancer.playbackQol.channelDefaultTab).toBe('videos');
 
     // Apply "Force H.264 / AVC" preset -> blocks AV1 + VP9 -> H.264 switch MUST be disabled by Safety Guard!
     const forceH264Btn = Array.from(container.querySelectorAll('button')).find((b) =>
@@ -350,7 +426,7 @@ describe('OptionsApp Dashboard UI', () => {
     clickNav('Backup');
     await flushUi();
     expect(container.textContent).toContain('YTPP — Prism for YouTube');
-    expect(container.textContent).toContain('v1.1.0');
+    expect(container.textContent).toContain('v1.2.0');
     expect(container.querySelector('a[href="https://github.com/mheci/ytpp"]')).toBeTruthy();
     expect(container.textContent).toContain('Privacy & Security Manifesto');
     expect(container.textContent).toContain('Zero Telemetry');

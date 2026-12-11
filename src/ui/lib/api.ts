@@ -15,6 +15,7 @@ import type {
   DeepPartial,
   HistoryAnalytics,
   PageType,
+  PlaybackGuardsSettings,
   SponsorBlockStats,
   UITheme,
   VideoHistoryRecord,
@@ -61,7 +62,7 @@ export function getExtensionVersion(): string {
   } catch {
     // Ignore
   }
-  return '1.1.0';
+  return '1.2.0';
 }
 
 export async function fetchSettings(): Promise<YTPPSettings> {
@@ -206,6 +207,19 @@ export async function setTabCodec(
   return sendTabMessage(tabId, {
     type: 'UI_SET_CODEC',
     ...params,
+  });
+}
+
+export async function setTabPlaybackGuards(
+  tabId: number | null,
+  guards: Partial<PlaybackGuardsSettings>,
+): Promise<YTPPResponse<{ ok: boolean; guards: PlaybackGuardsSettings }>> {
+  if (tabId === null) {
+    return { ok: false, error: 'No active YouTube tab detected.' };
+  }
+  return sendTabMessage(tabId, {
+    type: 'UI_SET_PLAYBACK_GUARDS',
+    guards,
   });
 }
 

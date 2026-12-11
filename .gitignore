@@ -11,6 +11,10 @@ dist/
 .env.local
 .env.*.local
 
+# Local reference scripts (never commit)
+*.user.js
+YourTube.user.js
+
 # Test & coverage
 coverage/
 

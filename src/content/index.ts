@@ -9,8 +9,10 @@ import { createElementInjector } from '@features/elements/injector';
 import { ElementPicker } from '@features/elements/picker';
 import { BUILT_IN_PRESETS } from '@features/elements/presets';
 import { createEnhancerSuite } from '@features/enhancer/index';
+import { FeedFilterController } from '@features/feed-filters/controller';
 import { ResumePromptController } from '@features/history/resume-prompt';
 import { WatchTimeTracker } from '@features/history/tracker';
+import { RydController } from '@features/ryd/controller';
 import {
   SponsorBlockController,
   type SponsorBlockTransport,
@@ -122,8 +124,25 @@ function waitForVideoAndPlayer(
   });
 }
 
+function isKillSwitched(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('ytpp');
+    if (param === 'off') {
+      window.sessionStorage.setItem('ytpp_disabled', '1');
+      return true;
+    }
+    if (param === 'on') {
+      window.sessionStorage.removeItem('ytpp_disabled');
+      return false;
+    }
+    return window.sessionStorage.getItem('ytpp_disabled') === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function initContentApp(): Promise<void> {
-  if (window.__ytppContentBootstrapped) {
+  if (isKillSwitched() || window.__ytppContentBootstrapped) {
     return;
   }
   window.__ytppContentBootstrapped = true;
@@ -200,12 +219,21 @@ async function initContentApp(): Promise<void> {
   historyTracker.start();
 
   // ---------------------------------------------------------------------------
-  // 3. SponsorBlock Controller
+  // 3. SponsorBlock, Return YouTube Dislike & Feed Content Filters
   // ---------------------------------------------------------------------------
   const sponsorBlock = new SponsorBlockController({
     settings: settings.sponsorBlock,
     transport: createUnifiedSponsorBlockTransport(),
   });
+
+  const ryd = new RydController({
+    settings: settings.enhancer.ryd,
+  });
+
+  const feedFilters = new FeedFilterController({
+    settings: settings.feedFilters,
+  });
+  feedFilters.start();
 
   // ---------------------------------------------------------------------------
   // 4. Power Enhancer Suite
@@ -279,11 +307,19 @@ async function initContentApp(): Promise<void> {
     if (!videoId || (isShort && settings.enhancer.redirectShortsToWatch)) {
       historyTracker.setResumeHold(false);
       lastResumeVideoId = null;
+      ryd.clear();
       if (lastLoadedSbVideoId !== null) {
         sponsorBlock.destroy();
         lastLoadedSbVideoId = null;
       }
       return;
+    }
+
+    // Load Return YouTube Dislike on standard watch pages (non-blocking)
+    if (!isShort) {
+      void ryd.loadVideo(videoId);
+    } else {
+      ryd.clear();
     }
 
     // Hold WatchTimeTracker BEFORE any async wait/IPC so YouTube's initial 0:00
@@ -386,6 +422,8 @@ async function initContentApp(): Promise<void> {
     historyTracker.setPaused(shouldPauseHistory(next));
     historyTracker.setTrackShorts(!next.enhancer.redirectShortsToWatch);
     sponsorBlock.updateSettings(next.sponsorBlock);
+    ryd.updateSettings(next.enhancer.ryd);
+    feedFilters.updateSettings(next.feedFilters);
     enhancer.updateFullSettings(next);
   });
 
@@ -436,6 +474,8 @@ async function initContentApp(): Promise<void> {
       activeResumePrompt?.destroy();
       elementPicker.destroy();
       sponsorBlock.destroy();
+      ryd.destroy();
+      feedFilters.destroy();
       historyTracker.destroy();
       enhancer.destroy();
     },

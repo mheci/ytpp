@@ -359,6 +359,80 @@ export interface CodecLockSettings {
   blockHdr: boolean;
 }
 
+export interface PlaybackGuardsSettings {
+  disableStableVolume: boolean;
+  disableAmbientMode: boolean;
+  disableVoiceBoost: boolean;
+  blockAutoDubbed: boolean;
+  showGuardToast: boolean;
+}
+
+export interface ReturnYouTubeDislikeSettings {
+  enabled: boolean;
+  showRatioBar: boolean;
+}
+
+export interface RydVoteData {
+  id: string;
+  likes: number;
+  dislikes: number;
+  rating: number;
+  viewCount: number;
+  deleted: boolean;
+  fetchedAt: number;
+}
+
+export interface WheelControlsSettings {
+  enabled: boolean;
+  volumeStep: number;
+  seekStepSec: number;
+  speedStep: number;
+  enableVolumeWheel: boolean;
+  enableSeekWheel: boolean;
+  enableShiftSpeedWheel: boolean;
+}
+
+export interface LinkCleanerSettings {
+  enabled: boolean;
+  unwrapRedirects: boolean;
+  stripTrackingParams: boolean;
+  cleanClipboardCopy: boolean;
+}
+
+export type ChannelDefaultTab = 'none' | 'videos' | 'shorts' | 'streams' | 'playlists';
+
+export interface PlaybackQolSettings {
+  autoConfirmContinueWatching: boolean;
+  pauseAutoRewindSec: number;
+  autoExitFullscreenOnEnd: boolean;
+  autoPauseOnTabHide: boolean;
+  autoResumeOnTabShow: boolean;
+  channelDefaultTab: ChannelDefaultTab;
+  enableFrameStepper: boolean;
+  instantReplaySec: number;
+}
+
+export interface BlockedChannelEntry {
+  identifier: string;
+  label?: string;
+  addedAt: number;
+  snoozeUntil?: number | null;
+}
+
+export interface FeedFilterSettings {
+  enabled: boolean;
+  blockedChannels: BlockedChannelEntry[];
+  blockedKeywords: string[];
+  hideAutoDubbedCards: boolean;
+  hideLiveStreams: boolean;
+  hidePremieres: boolean;
+  hideMixes: boolean;
+  hideWatchedCards: boolean;
+  dimWatchedCards: boolean;
+  minViews: number;
+  maxAgeDays: number;
+}
+
 export interface ActiveMediaStreamInfo {
   qualityLabel: string | null;
   qualityLevel: VideoQualityLevel | null;
@@ -368,6 +442,11 @@ export interface ActiveMediaStreamInfo {
   fps: number | null;
   isHdr: boolean;
   resolution: string | null;
+  audioTrackName?: string | null;
+  audioTrackOriginalForced?: boolean;
+  stableVolumeDisabled?: boolean;
+  ambientModeDisabled?: boolean;
+  voiceBoostDisabled?: boolean;
 }
 
 export interface SpeedSettings {
@@ -411,6 +490,11 @@ export interface EnhancerSettings {
   audio: AudioSettings;
   quality: QualityLockSettings;
   codec: CodecLockSettings;
+  playbackGuards: PlaybackGuardsSettings;
+  ryd: ReturnYouTubeDislikeSettings;
+  wheelControls: WheelControlsSettings;
+  linkCleaner: LinkCleanerSettings;
+  playbackQol: PlaybackQolSettings;
   declickbait: DeClickbaitSettings;
   screenshot: ScreenshotSettings;
   playerControls: PlayerControlsSettings;
@@ -466,6 +550,7 @@ export interface YTPPSettings {
   history: HistorySettings;
   sponsorBlock: SponsorBlockSettings;
   elements: ElementControllerSettings;
+  feedFilters: FeedFilterSettings;
   enhancer: EnhancerSettings;
 }
 

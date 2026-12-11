@@ -2,6 +2,7 @@ import { getBrowser } from './browser.js';
 import type {
   ActiveMediaStreamInfo,
   ActiveVideoState,
+  BlockedChannelEntry,
   CodecPreset,
   CustomElementRule,
   DeepPartial,
@@ -10,6 +11,8 @@ import type {
   HistoryProgressPayload,
   HistoryQueryFilter,
   HistoryQueryResult,
+  PlaybackGuardsSettings,
+  RydVoteData,
   SponsorActionType,
   SponsorBlockStats,
   SponsorBlockUserInfo,
@@ -85,6 +88,9 @@ export type YTPPMessage =
       enabledRuleIds: string[];
       homeGridColumns?: number | null;
     }
+  // Return YouTube Dislike & Feed Content Filters
+  | { type: 'RYD_FETCH_VOTES'; videoId: string }
+  | { type: 'FEED_BLOCK_CHANNEL'; channel: BlockedChannelEntry }
   // Tab Coordination & Active Page UI Actions
   | { type: 'TAB_VIDEO_PLAYING'; videoId?: string }
   | { type: 'TAB_PAUSE_VIDEO' }
@@ -110,6 +116,7 @@ export type YTPPMessage =
       block60fps?: boolean;
       blockHdr?: boolean;
     }
+  | { type: 'UI_SET_PLAYBACK_GUARDS'; guards: Partial<PlaybackGuardsSettings> }
   | { type: 'UI_GET_MEDIA_INFO' }
   | { type: 'UI_TOGGLE_PIP' }
   | { type: 'UI_GET_ACTIVE_VIDEO_STATE' };
@@ -151,6 +158,9 @@ export interface YTPPMessageResponseMap {
   ELEMENTS_ADD_CUSTOM_RULE: CustomElementRule;
   ELEMENTS_APPLY_PRESET: YTPPSettings;
 
+  RYD_FETCH_VOTES: RydVoteData | null;
+  FEED_BLOCK_CHANNEL: YTPPSettings;
+
   TAB_VIDEO_PLAYING: { ok: true };
   TAB_PAUSE_VIDEO: { ok: boolean };
   UI_OPEN_OPTIONS: { ok: true };
@@ -161,6 +171,7 @@ export interface YTPPMessageResponseMap {
   UI_SET_AUDIO: { ok: boolean };
   UI_SET_QUALITY: { ok: boolean; targetQuality: VideoQualityLevel };
   UI_SET_CODEC: { ok: boolean; preset: CodecPreset; reloadRecommended: boolean };
+  UI_SET_PLAYBACK_GUARDS: { ok: boolean; guards: PlaybackGuardsSettings };
   UI_GET_MEDIA_INFO: ActiveMediaStreamInfo | null;
   UI_TOGGLE_PIP: { ok: boolean };
   UI_GET_ACTIVE_VIDEO_STATE: ActiveVideoState | null;

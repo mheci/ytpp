@@ -6,11 +6,13 @@ import type {
   ActiveMediaStreamInfo,
   ActiveVideoState,
   CodecPreset,
+  PlaybackGuardsSettings,
   VideoQualityLevel,
   YTPPSettings,
 } from '@shared/types';
 import { formatTimestamp } from '@shared/youtube';
 import {
+  IconBan,
   IconBookmark,
   IconCamera,
   IconCrosshair,
@@ -25,12 +27,42 @@ import {
 import {
   dispatchTabAction,
   setTabCodec,
+  setTabPlaybackGuards,
   setTabQuality,
   type ActiveTabContext,
   type SettingsPatch,
 } from '../lib/api';
 
 const QUICK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
+
+type GuardToggleKey =
+  | 'disableStableVolume'
+  | 'disableAmbientMode'
+  | 'disableVoiceBoost'
+  | 'blockAutoDubbed';
+
+const QUICK_GUARDS: ReadonlyArray<{ key: GuardToggleKey; label: string; title: string }> = [
+  {
+    key: 'disableStableVolume',
+    label: 'No Stable Vol',
+    title: 'Block Stable Volume dynamic range compression',
+  },
+  {
+    key: 'disableAmbientMode',
+    label: 'No Ambient',
+    title: 'Block Ambient Mode cinematic glow & GPU canvas',
+  },
+  {
+    key: 'disableVoiceBoost',
+    label: 'No Voice Boost',
+    title: 'Block Voice Boost speech filter',
+  },
+  {
+    key: 'blockAutoDubbed',
+    label: 'No Auto-Dub',
+    title: 'Block Auto-Dubbed AI audio & force Original track',
+  },
+];
 
 const QUICK_QUALITIES: ReadonlyArray<{ value: VideoQualityLevel; label: string }> = [
   { value: 'auto', label: 'Auto' },
@@ -108,6 +140,17 @@ export function QuickControlsTab({
         (video.channelId && settings.sponsorBlock.whitelistedChannels.includes(video.channelId))),
   );
 
+  const channelBlockKey = video ? video.channelId || video.channelName : '';
+  const isChannelBlocked = Boolean(
+    channelBlockKey &&
+      settings.feedFilters.blockedChannels.some(
+        (c) =>
+          c.identifier.toLowerCase() === channelBlockKey.toLowerCase() ||
+          (video?.channelName &&
+            c.identifier.toLowerCase() === video.channelName.toLowerCase()),
+      ),
+  );
+
   const handleSpeed = async (speed: number) => {
     if (!video) return;
     onVideoStateChange({ ...video, playbackRate: speed });
@@ -165,6 +208,29 @@ export function QuickControlsTab({
       await onUpdateSettings({ enhancer: { codec: { preset, ...flags } } });
       onNotify('info', `Codec preference saved (${label}) — applies on next video or refresh`);
     }
+  };
+
+  const handleToggleGuard = async (key: GuardToggleKey) => {
+    const current = settings.enhancer.playbackGuards;
+    const nextVal = !current[key];
+    const nextGuards: PlaybackGuardsSettings = { ...current, [key]: nextVal };
+    const meta = QUICK_GUARDS.find((g) => g.key === key);
+    const label = meta?.label ?? key;
+
+    if (tabContext.isYouTube && tabContext.tabId !== null) {
+      const res = await setTabPlaybackGuards(tabContext.tabId, { [key]: nextVal });
+      if (res.ok && res.data.ok) {
+        onReplaceSettings({
+          ...settings,
+          enhancer: { ...settings.enhancer, playbackGuards: res.data.guards ?? nextGuards },
+        });
+        onNotify('success', `${label}: ${nextVal ? 'Blocked' : 'Allowed'}`);
+        return;
+      }
+    }
+
+    await onUpdateSettings({ enhancer: { playbackGuards: { [key]: nextVal } } });
+    onNotify('success', `${label}: ${nextVal ? 'Blocked' : 'Allowed'}`);
   };
 
   const handleAudioBoost = async (boostPercent: number) => {
@@ -242,6 +308,44 @@ export function QuickControlsTab({
         ? `Whitelisted ${video.channelName || video.channelId} for SponsorBlock`
         : `Removed ${video.channelName || video.channelId} from whitelist`,
     );
+  };
+
+  const handleBlockChannel = async () => {
+    if (!video || !channelBlockKey) {
+      onNotify('error', 'Channel info unavailable for this video');
+      return;
+    }
+    if (isChannelBlocked) {
+      await onUpdateSettings({
+        feedFilters: {
+          blockedChannels: settings.feedFilters.blockedChannels.filter(
+            (c) =>
+              c.identifier.toLowerCase() !== channelBlockKey.toLowerCase() &&
+              (!video.channelName ||
+                c.identifier.toLowerCase() !== video.channelName.toLowerCase()),
+          ),
+        },
+      });
+      onNotify('info', `Unblocked ${video.channelName || channelBlockKey}`);
+      return;
+    }
+    const entry = {
+      identifier: channelBlockKey,
+      label: video.channelName || channelBlockKey,
+      addedAt: Date.now(),
+      snoozeUntil: null,
+    };
+    const res = await sendMessage({ type: 'FEED_BLOCK_CHANNEL', channel: entry });
+    if (res.ok) {
+      onReplaceSettings(res.data);
+    } else {
+      await onUpdateSettings({
+        feedFilters: {
+          blockedChannels: [...settings.feedFilters.blockedChannels, entry],
+        },
+      });
+    }
+    onNotify('success', `Blocked ${entry.label} from feeds`);
   };
 
   const handleOpenSponsorSubmit = async () => {
@@ -343,15 +447,41 @@ export function QuickControlsTab({
             <span class="ytpp-badge ytpp-badge-accent ytpp-num">{video.playbackRate}x</span>
           </div>
 
-          {video.mediaInfo && formatTelemetryParts(video.mediaInfo).length > 0 ? (
-            <div class="ytpp-telemetry-bar" aria-label="Live stream telemetry">
+          {video.mediaInfo &&
+          (formatTelemetryParts(video.mediaInfo).length > 0 ||
+            video.mediaInfo.audioTrackOriginalForced ||
+            video.mediaInfo.audioTrackName) ? (
+            <div
+              class="ytpp-telemetry-bar"
+              aria-label="Live stream telemetry"
+              title={
+                video.mediaInfo.audioTrackName
+                  ? `Audio track: ${video.mediaInfo.audioTrackName}`
+                  : undefined
+              }
+            >
               <span class="ytpp-telemetry-dot" aria-hidden="true" />
-              <span class="ytpp-mono" style={{ color: 'var(--ytpp-text)', fontWeight: 600 }}>
-                {formatTelemetryParts(video.mediaInfo).join(' • ')}
-              </span>
+              {formatTelemetryParts(video.mediaInfo).length > 0 ? (
+                <span class="ytpp-mono" style={{ color: 'var(--ytpp-text)', fontWeight: 600 }}>
+                  {formatTelemetryParts(video.mediaInfo).join(' • ')}
+                </span>
+              ) : null}
               {video.mediaInfo.isHdr ? (
                 <span class="ytpp-badge ytpp-badge-prism" style={{ padding: '0 5px', fontSize: '9.5px' }}>
                   HDR
+                </span>
+              ) : null}
+              {video.mediaInfo.audioTrackOriginalForced ? (
+                <span
+                  class="ytpp-badge ytpp-badge-emerald"
+                  style={{ padding: '0 5px', fontSize: '9.5px' }}
+                  title={video.mediaInfo.audioTrackName ?? 'Switched back to Original audio'}
+                >
+                  Original Audio
+                </span>
+              ) : video.mediaInfo.audioTrackName ? (
+                <span style={{ fontSize: '10.5px', color: 'var(--ytpp-text-muted)' }}>
+                  {video.mediaInfo.audioTrackName}
                 </span>
               ) : null}
             </div>
@@ -458,7 +588,7 @@ export function QuickControlsTab({
             </button>
           </div>
 
-          <div class="ytpp-quick-grid">
+          <div class="ytpp-quick-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             <button type="button" class="ytpp-quick-action" onClick={() => void handleScreenshot()}>
               <IconCamera size={13} />
               <span>Shot</span>
@@ -474,7 +604,7 @@ export function QuickControlsTab({
               <span>
                 {video.abLoop.active && video.abLoop.a !== null && video.abLoop.b !== null
                   ? `${formatTimestamp(video.abLoop.a)}–${formatTimestamp(video.abLoop.b)}`
-                  : 'A-B Off'}
+                  : 'A-B'}
               </span>
             </button>
 
@@ -485,9 +615,16 @@ export function QuickControlsTab({
               onClick={() => void handleBookmark()}
             >
               <IconBookmark size={13} />
-              <span>Bookmark</span>
+              <span>Mark</span>
             </button>
 
+            <button type="button" class="ytpp-quick-action" onClick={() => void handleTogglePip()}>
+              <IconPip size={13} />
+              <span>PiP</span>
+            </button>
+          </div>
+
+          <div class="ytpp-quick-grid">
             <button
               type="button"
               class={`ytpp-quick-action ${isWhitelisted ? 'is-active' : ''}`}
@@ -501,16 +638,22 @@ export function QuickControlsTab({
 
             <button
               type="button"
+              class={`ytpp-quick-action ${isChannelBlocked ? 'ytpp-btn-danger' : ''}`}
+              aria-pressed={isChannelBlocked}
+              onClick={() => void handleBlockChannel()}
+              title="Block this channel from YouTube feeds"
+            >
+              <IconBan size={13} />
+              <span>{isChannelBlocked ? 'Blocked' : 'Block Ch'}</span>
+            </button>
+
+            <button
+              type="button"
               class="ytpp-quick-action"
               onClick={() => void handleOpenSponsorSubmit()}
             >
               <IconFlag size={13} />
               <span>Submit SB</span>
-            </button>
-
-            <button type="button" class="ytpp-quick-action" onClick={() => void handleTogglePip()}>
-              <IconPip size={13} />
-              <span>PiP</span>
             </button>
           </div>
         </section>
@@ -530,6 +673,33 @@ export function QuickControlsTab({
           </div>
         </section>
       )}
+
+      <section class="ytpp-card ytpp-card-pad" aria-label="Playback guards quick toggles">
+        <div class="ytpp-section-title">
+          <span>Playback Guards</span>
+          <span class="ytpp-badge ytpp-badge-emerald ytpp-num">
+            {QUICK_GUARDS.filter((g) => settings.enhancer.playbackGuards[g.key]).length}/4 active
+          </span>
+        </div>
+        <div class="ytpp-guards-grid" role="group" aria-label="Toggle playback guards">
+          {QUICK_GUARDS.map((guard) => {
+            const active = settings.enhancer.playbackGuards[guard.key];
+            return (
+              <button
+                key={guard.key}
+                type="button"
+                class={`ytpp-guard-pill ${active ? 'is-active' : ''}`}
+                aria-pressed={active}
+                title={guard.title}
+                onClick={() => void handleToggleGuard(guard.key)}
+              >
+                <span>{guard.label}</span>
+                <span class="ytpp-guard-dot" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <section class="ytpp-card ytpp-card-pad" aria-label="Quick element presets">
         <div class="ytpp-section-title">

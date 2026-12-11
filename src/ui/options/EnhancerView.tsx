@@ -1,12 +1,13 @@
 import type { JSX } from 'preact';
 import type {
+  ChannelDefaultTab,
   CodecPreset,
   QualityFallbackStrategy,
   VideoQualityLevel,
   YTPPSettings,
 } from '@shared/types';
 import { ToggleSwitch } from '../components/Controls';
-import { IconAlertTriangle, IconCpu, IconFilm, IconTrash } from '../components/Icons';
+import { IconAlertTriangle, IconCpu, IconFilm, IconShield, IconTrash } from '../components/Icons';
 import type { SettingsPatch } from '../lib/api';
 
 interface EnhancerViewProps {
@@ -46,6 +47,8 @@ const SHORTCUTS_REFERENCE: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: '[ / ]', action: 'Decrease / Increase Playback Speed' },
   { keys: '\\', action: 'Reset Playback Speed to Default' },
   { keys: 'Alt + [ / ] / \\', action: 'Set A-B Loop Start / End / Clear' },
+  { keys: 'Alt + , / .', action: 'Step Video Frame Back / Forward' },
+  { keys: 'Alt + J', action: 'Instant Replay (Jump Back)' },
   { keys: 'Alt + B', action: 'Save Timestamped Video Bookmark' },
   { keys: 'Alt + Shift + E', action: 'Launch Visual Element Picker' },
   { keys: 'R / S / Esc', action: 'Smart Resume / Start 0:00 / Dismiss Prompt' },
@@ -414,6 +417,418 @@ export function EnhancerView({
           <p class="ytpp-field-hint" style={{ margin: '10px 0 0' }}>
             Codec changes apply automatically to new videos or after refreshing the current tab.
           </p>
+        </div>
+      </section>
+
+      <section class="ytpp-card ytpp-card-pad" aria-label="Audio and visual playback guards">
+        <div class="ytpp-section-title">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <IconShield size={14} />
+            <span>Audio &amp; Visual Playback Guards</span>
+          </span>
+          <span class="ytpp-badge ytpp-badge-emerald ytpp-num">
+            {[
+              enh.playbackGuards.disableStableVolume,
+              enh.playbackGuards.disableAmbientMode,
+              enh.playbackGuards.disableVoiceBoost,
+              enh.playbackGuards.blockAutoDubbed,
+            ].filter(Boolean).length}
+            /4 Active
+          </span>
+        </div>
+
+        <div class="ytpp-grid-2">
+          <div>
+            <ToggleSwitch
+              id="ytpp-guard-stable-vol"
+              label="Block Stable Volume"
+              description="Disables YouTube's dynamic volume compression (yt-player-drc & DRC audio tracks) for unmodified dynamic range."
+              checked={enh.playbackGuards.disableStableVolume}
+              tone="emerald"
+              onChange={(disableStableVolume) =>
+                void onUpdateSettings({ enhancer: { playbackGuards: { disableStableVolume } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-guard-ambient"
+              label="Block Ambient Mode"
+              description="Disables YouTube's cinematic glow at both CSS and player engine level to eliminate background GPU canvas overhead."
+              checked={enh.playbackGuards.disableAmbientMode}
+              tone="emerald"
+              onChange={(disableAmbientMode) =>
+                void onUpdateSettings({ enhancer: { playbackGuards: { disableAmbientMode } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-guard-voice-boost"
+              label="Block Voice Boost"
+              description="Disables YouTube's speech/voice boost audio filter so dialogue and music remain uncolored."
+              checked={enh.playbackGuards.disableVoiceBoost}
+              tone="emerald"
+              onChange={(disableVoiceBoost) =>
+                void onUpdateSettings({ enhancer: { playbackGuards: { disableVoiceBoost } } })
+              }
+            />
+          </div>
+
+          <div>
+            <ToggleSwitch
+              id="ytpp-guard-autodub"
+              label="Block Auto-Dubbed Videos (Force Original Audio)"
+              description="Automatically detects AI auto-dubbed tracks and switches playback back to the creator's Original audio track (while respecting manual audio changes in the gear menu)."
+              checked={enh.playbackGuards.blockAutoDubbed}
+              tone="emerald"
+              onChange={(blockAutoDubbed) =>
+                void onUpdateSettings({ enhancer: { playbackGuards: { blockAutoDubbed } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-guard-toast"
+              label="Show Guard Notifications"
+              description="Display a subtle on-player toast whenever an Auto-Dubbed track is automatically switched back to Original."
+              checked={enh.playbackGuards.showGuardToast}
+              tone="indigo"
+              onChange={(showGuardToast) =>
+                void onUpdateSettings({ enhancer: { playbackGuards: { showGuardToast } } })
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="ytpp-grid-2" aria-label="Return YouTube Dislike, Mouse-Wheel, and Link Hygiene">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div class="ytpp-card ytpp-card-pad">
+            <div class="ytpp-section-title">
+              <span>Return YouTube Dislike (RYD)</span>
+              <span class={`ytpp-badge ${enh.ryd.enabled ? 'ytpp-badge-emerald' : ''}`}>
+                {enh.ryd.enabled ? 'Active' : 'Off'}
+              </span>
+            </div>
+            <ToggleSwitch
+              id="ytpp-ryd-enabled"
+              label="Restore Dislike Counts"
+              description="Displays community dislike estimates via Return YouTube Dislike API (6h local cache)."
+              checked={enh.ryd.enabled}
+              tone="emerald"
+              onChange={(enabled) => void onUpdateSettings({ enhancer: { ryd: { enabled } } })}
+            />
+            <ToggleSwitch
+              id="ytpp-ryd-ratio"
+              label="Show Like / Dislike Ratio Bar"
+              description="Render a slim sentiment ratio bar beneath the like/dislike pill."
+              checked={enh.ryd.showRatioBar}
+              disabled={!enh.ryd.enabled}
+              onChange={(showRatioBar) =>
+                void onUpdateSettings({ enhancer: { ryd: { showRatioBar } } })
+              }
+            />
+          </div>
+
+          <div class="ytpp-card ytpp-card-pad">
+            <div class="ytpp-section-title">
+              <span>Privacy Link Hygiene</span>
+              <span class={`ytpp-badge ${enh.linkCleaner.enabled ? 'ytpp-badge-emerald' : ''}`}>
+                {enh.linkCleaner.enabled ? 'Protected' : 'Off'}
+              </span>
+            </div>
+            <ToggleSwitch
+              id="ytpp-lc-enabled"
+              label="Enable Link Cleaner"
+              description="Clean YouTube outbound links and shared URLs automatically."
+              checked={enh.linkCleaner.enabled}
+              tone="emerald"
+              onChange={(enabled) =>
+                void onUpdateSettings({ enhancer: { linkCleaner: { enabled } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-lc-unwrap"
+              label="Unwrap /redirect?q= Links"
+              description="Bypass YouTube's outbound redirect tracker directly to destination URLs."
+              checked={enh.linkCleaner.unwrapRedirects}
+              disabled={!enh.linkCleaner.enabled}
+              onChange={(unwrapRedirects) =>
+                void onUpdateSettings({ enhancer: { linkCleaner: { unwrapRedirects } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-lc-strip"
+              label="Strip Tracking Parameters"
+              description="Remove ?si=, feature=, pp=, utm_*, gclid, and fbclid parameters."
+              checked={enh.linkCleaner.stripTrackingParams}
+              disabled={!enh.linkCleaner.enabled}
+              onChange={(stripTrackingParams) =>
+                void onUpdateSettings({ enhancer: { linkCleaner: { stripTrackingParams } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-lc-copy"
+              label="Clean Clipboard Copy"
+              description="Automatically sanitize YouTube URLs copied to your clipboard."
+              checked={enh.linkCleaner.cleanClipboardCopy}
+              disabled={!enh.linkCleaner.enabled}
+              onChange={(cleanClipboardCopy) =>
+                void onUpdateSettings({ enhancer: { linkCleaner: { cleanClipboardCopy } } })
+              }
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div class="ytpp-card ytpp-card-pad">
+            <div class="ytpp-section-title">
+              <span>Mouse-Wheel Player Controls</span>
+              <span class={`ytpp-badge ${enh.wheelControls.enabled ? 'ytpp-badge-indigo' : ''}`}>
+                {enh.wheelControls.enabled ? 'Enabled' : 'Off'}
+              </span>
+            </div>
+            <ToggleSwitch
+              id="ytpp-wc-enabled"
+              label="Enable Mouse-Wheel Controls"
+              description="Scroll over the player or scrubber bar with a non-blocking HUD indicator."
+              checked={enh.wheelControls.enabled}
+              tone="indigo"
+              onChange={(enabled) =>
+                void onUpdateSettings({ enhancer: { wheelControls: { enabled } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-wc-vol"
+              label="Volume Wheel over Player"
+              description="Scroll over the video area to adjust volume."
+              checked={enh.wheelControls.enableVolumeWheel}
+              disabled={!enh.wheelControls.enabled}
+              onChange={(enableVolumeWheel) =>
+                void onUpdateSettings({ enhancer: { wheelControls: { enableVolumeWheel } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-wc-seek"
+              label="Scrubber Seek Wheel"
+              description="Scroll over the progress bar to seek forwards/backwards."
+              checked={enh.wheelControls.enableSeekWheel}
+              disabled={!enh.wheelControls.enabled}
+              onChange={(enableSeekWheel) =>
+                void onUpdateSettings({ enhancer: { wheelControls: { enableSeekWheel } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-wc-speed"
+              label="Shift + Wheel Speed Control"
+              description="Hold Shift while scrolling over the player to nudge playback speed."
+              checked={enh.wheelControls.enableShiftSpeedWheel}
+              disabled={!enh.wheelControls.enabled}
+              onChange={(enableShiftSpeedWheel) =>
+                void onUpdateSettings({ enhancer: { wheelControls: { enableShiftSpeedWheel } } })
+              }
+            />
+
+            <div class="ytpp-grid-3" style={{ marginTop: '10px' }}>
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-wc-volstep">
+                  <span>Vol Step (%)</span>
+                </label>
+                <input
+                  id="ytpp-wc-volstep"
+                  type="number"
+                  min={1}
+                  max={25}
+                  class="ytpp-input ytpp-input-sm ytpp-num"
+                  disabled={!enh.wheelControls.enabled}
+                  value={enh.wheelControls.volumeStep}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        wheelControls: {
+                          volumeStep: Number((e.currentTarget as HTMLInputElement).value),
+                        },
+                      },
+                    })
+                  }
+                />
+              </div>
+
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-wc-seekstep">
+                  <span>Seek Step (s)</span>
+                </label>
+                <input
+                  id="ytpp-wc-seekstep"
+                  type="number"
+                  min={1}
+                  max={60}
+                  class="ytpp-input ytpp-input-sm ytpp-num"
+                  disabled={!enh.wheelControls.enabled}
+                  value={enh.wheelControls.seekStepSec}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        wheelControls: {
+                          seekStepSec: Number((e.currentTarget as HTMLInputElement).value),
+                        },
+                      },
+                    })
+                  }
+                />
+              </div>
+
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-wc-spdstep">
+                  <span>Speed Step</span>
+                </label>
+                <input
+                  id="ytpp-wc-spdstep"
+                  type="number"
+                  min={0.05}
+                  max={0.5}
+                  step={0.05}
+                  class="ytpp-input ytpp-input-sm ytpp-num"
+                  disabled={!enh.wheelControls.enabled}
+                  value={enh.wheelControls.speedStep}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        wheelControls: {
+                          speedStep: Number((e.currentTarget as HTMLInputElement).value),
+                        },
+                      },
+                    })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="ytpp-card ytpp-card-pad">
+            <div class="ytpp-section-title">
+              <span>Playback Quality-of-Life</span>
+            </div>
+            <ToggleSwitch
+              id="ytpp-qol-continue"
+              label='Auto-Confirm "Continue watching?"'
+              description="Automatically dismiss idle pause prompts without touching destructive dialogs."
+              checked={enh.playbackQol.autoConfirmContinueWatching}
+              onChange={(autoConfirmContinueWatching) =>
+                void onUpdateSettings({
+                  enhancer: { playbackQol: { autoConfirmContinueWatching } },
+                })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-qol-exitfs"
+              label="Auto-Exit Fullscreen on Video End"
+              checked={enh.playbackQol.autoExitFullscreenOnEnd}
+              onChange={(autoExitFullscreenOnEnd) =>
+                void onUpdateSettings({ enhancer: { playbackQol: { autoExitFullscreenOnEnd } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-qol-tabpause"
+              label="Auto-Pause on Tab Hide"
+              description="Pause playback when switching away to another browser tab."
+              checked={enh.playbackQol.autoPauseOnTabHide}
+              onChange={(autoPauseOnTabHide) =>
+                void onUpdateSettings({ enhancer: { playbackQol: { autoPauseOnTabHide } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-qol-tabresume"
+              label="Auto-Resume on Tab Show"
+              description="Resume playback when returning to a tab paused by YTPP."
+              checked={enh.playbackQol.autoResumeOnTabShow}
+              disabled={!enh.playbackQol.autoPauseOnTabHide}
+              onChange={(autoResumeOnTabShow) =>
+                void onUpdateSettings({ enhancer: { playbackQol: { autoResumeOnTabShow } } })
+              }
+            />
+            <ToggleSwitch
+              id="ytpp-qol-frame"
+              label="Frame Stepper (Alt+, / Alt+.)"
+              description="Step precisely 1 frame backwards or forwards while watching."
+              checked={enh.playbackQol.enableFrameStepper}
+              onChange={(enableFrameStepper) =>
+                void onUpdateSettings({ enhancer: { playbackQol: { enableFrameStepper } } })
+              }
+            />
+
+            <div class="ytpp-grid-3" style={{ marginTop: '10px' }}>
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-qol-rewind">
+                  <span>Pause Rewind</span>
+                </label>
+                <select
+                  id="ytpp-qol-rewind"
+                  class="ytpp-select ytpp-select-sm"
+                  value={enh.playbackQol.pauseAutoRewindSec}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        playbackQol: {
+                          pauseAutoRewindSec: Number((e.currentTarget as HTMLSelectElement).value),
+                        },
+                      },
+                    })
+                  }
+                >
+                  <option value={0}>Off (0s)</option>
+                  <option value={2}>2s</option>
+                  <option value={3}>3s</option>
+                  <option value={5}>5s</option>
+                </select>
+              </div>
+
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-qol-replay">
+                  <span>Replay Alt+J (s)</span>
+                </label>
+                <input
+                  id="ytpp-qol-replay"
+                  type="number"
+                  min={2}
+                  max={60}
+                  class="ytpp-input ytpp-input-sm ytpp-num"
+                  value={enh.playbackQol.instantReplaySec}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        playbackQol: {
+                          instantReplaySec: Number((e.currentTarget as HTMLInputElement).value),
+                        },
+                      },
+                    })
+                  }
+                />
+              </div>
+
+              <div class="ytpp-field">
+                <label class="ytpp-field-label" htmlFor="ytpp-qol-chtab">
+                  <span>Channel Tab</span>
+                </label>
+                <select
+                  id="ytpp-qol-chtab"
+                  class="ytpp-select ytpp-select-sm"
+                  value={enh.playbackQol.channelDefaultTab}
+                  onChange={(e) =>
+                    void onUpdateSettings({
+                      enhancer: {
+                        playbackQol: {
+                          channelDefaultTab: (e.currentTarget as HTMLSelectElement)
+                            .value as ChannelDefaultTab,
+                        },
+                      },
+                    })
+                  }
+                >
+                  <option value="none">Default</option>
+                  <option value="videos">Videos</option>
+                  <option value="shorts">Shorts</option>
+                  <option value="streams">Live</option>
+                  <option value="playlists">Playlists</option>
+                </select>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
       <section class="ytpp-grid-2">

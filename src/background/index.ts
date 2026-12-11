@@ -8,6 +8,7 @@
 import { compileElementCss, createCustomElementRule } from '@features/elements/css-engine';
 import { getHistoryDb, type HistoryDatabase } from '@features/history/db';
 import { handleHistoryMessage, isHistoryMessage } from '@features/history/background-handler';
+import { RydBackgroundHandler } from '@features/ryd/background-handler';
 import { generateAnonymousUserId, isValidUserId } from '@features/sponsorblock/api';
 import { SponsorBlockBackgroundHandler } from '@features/sponsorblock/background-handler';
 import { getActiveYouTubeTab, getBrowser, openExtensionOptions } from '@shared/browser';
@@ -41,6 +42,7 @@ const CONTENT_FORWARDED_ACTIONS = new Set<YTPPMessage['type']>([
   'UI_SET_AUDIO',
   'UI_SET_QUALITY',
   'UI_SET_CODEC',
+  'UI_SET_PLAYBACK_GUARDS',
   'UI_GET_MEDIA_INFO',
   'UI_TOGGLE_PIP',
   'UI_GET_ACTIVE_VIDEO_STATE',
@@ -49,6 +51,7 @@ const CONTENT_FORWARDED_ACTIONS = new Set<YTPPMessage['type']>([
 export interface BackgroundRouterDeps {
   historyDb?: HistoryDatabase;
   sponsorBlock?: SponsorBlockBackgroundHandler;
+  ryd?: RydBackgroundHandler;
   openOptions?: (hash?: string) => Promise<void>;
   pauseOtherTabs?: (activeTabId?: number) => Promise<void>;
   forwardToActiveTab?: (msg: YTPPMessage) => Promise<YTPPResponse<unknown>>;
@@ -90,6 +93,7 @@ async function defaultForwardToActiveTab(msg: YTPPMessage): Promise<YTPPResponse
 export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): BackgroundRouter {
   const historyDb = deps.historyDb ?? getHistoryDb();
   const sponsorBlock = deps.sponsorBlock ?? new SponsorBlockBackgroundHandler();
+  const ryd = deps.ryd ?? new RydBackgroundHandler();
   const openOptions = deps.openOptions ?? openExtensionOptions;
   const pauseOtherTabs = deps.pauseOtherTabs ?? defaultPauseOtherYouTubeTabs;
   const forwardToActiveTab = deps.forwardToActiveTab ?? defaultForwardToActiveTab;
@@ -185,6 +189,11 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
         return response;
       }
 
+      // 3b. Return YouTube Dislike (RYD)
+      if (ryd.isRydMessage(msg)) {
+        return ryd.handleMessage(msg);
+      }
+
       // 4. Element Controller mutations
       if (msg.type === 'ELEMENTS_ADD_CUSTOM_RULE') {
         const created = createCustomElementRule(msg.rule.selector, msg.rule.label, {
@@ -236,6 +245,39 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
           },
         });
         await syncCompiledCss(next);
+        return okResponse(next);
+      }
+
+      // 4b. Feed Content Filters — Block Channel
+      if (msg.type === 'FEED_BLOCK_CHANNEL') {
+        const identifier = msg.channel.identifier.trim();
+        if (!identifier) {
+          return errorResponse('Channel identifier cannot be empty.');
+        }
+        const current = await loadSettings();
+        const norm = identifier.toLowerCase();
+        const existingIdx = current.feedFilters.blockedChannels.findIndex(
+          (entry) => entry.identifier.toLowerCase() === norm,
+        );
+        const entry = {
+          identifier,
+          ...(msg.channel.label?.trim() ? { label: msg.channel.label.trim() } : {}),
+          addedAt:
+            typeof msg.channel.addedAt === 'number' && Number.isFinite(msg.channel.addedAt)
+              ? msg.channel.addedAt
+              : Date.now(),
+          snoozeUntil: msg.channel.snoozeUntil ?? null,
+        };
+        const nextList =
+          existingIdx >= 0
+            ? current.feedFilters.blockedChannels.map((c, idx) => (idx === existingIdx ? entry : c))
+            : [...current.feedFilters.blockedChannels, entry];
+        const next = await updateSettings({
+          feedFilters: {
+            enabled: true,
+            blockedChannels: nextList,
+          },
+        });
         return okResponse(next);
       }
 

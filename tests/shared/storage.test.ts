@@ -243,6 +243,71 @@ describe('shared/storage', () => {
     expect('@tech' in afterDelete.enhancer.quality.channelQualities).toBe(false);
   });
 
+  it('defaults Playback Guards to enabled and merges partial guard updates cleanly', async () => {
+    const defaults = await loadSettings();
+    expect(defaults.enhancer.playbackGuards).toEqual({
+      disableStableVolume: true,
+      disableAmbientMode: true,
+      disableVoiceBoost: true,
+      blockAutoDubbed: true,
+      showGuardToast: true,
+    });
+
+    await updateSettings({
+      enhancer: {
+        playbackGuards: {
+          disableAmbientMode: false,
+          showGuardToast: false,
+        },
+      },
+    });
+    const updated = await loadSettings();
+    expect(updated.enhancer.playbackGuards).toEqual({
+      disableStableVolume: true,
+      disableAmbientMode: false,
+      disableVoiceBoost: true,
+      blockAutoDubbed: true,
+      showGuardToast: false,
+    });
+  });
+
+  it('merges and sanitizes RYD, Wheel Controls, Link Cleaner, Playback QoL, and Feed Filter settings', async () => {
+    const initial = await loadSettings();
+    expect(initial.enhancer.ryd).toEqual({ enabled: true, showRatioBar: true });
+    expect(initial.enhancer.wheelControls.volumeStep).toBe(5);
+    expect(initial.enhancer.linkCleaner.stripTrackingParams).toBe(true);
+    expect(initial.enhancer.playbackQol.autoConfirmContinueWatching).toBe(true);
+    expect(initial.feedFilters.enabled).toBe(true);
+    expect(initial.feedFilters.blockedChannels).toEqual([]);
+
+    await updateSettings({
+      enhancer: {
+        wheelControls: { volumeStep: 99, seekStepSec: 10 },
+        playbackQol: { channelDefaultTab: 'videos', pauseAutoRewindSec: 3 },
+      },
+      feedFilters: {
+        blockedChannels: [
+          { identifier: '@spam', label: 'Spam Channel', addedAt: 1000, snoozeUntil: null },
+          { identifier: '   ', addedAt: 2000 },
+        ],
+        blockedKeywords: ['  clickbait  ', '', 'reaction'],
+        minViews: 5000,
+        maxAgeDays: 30,
+      },
+    });
+
+    const next = await loadSettings();
+    expect(next.enhancer.wheelControls.volumeStep).toBe(25); // clamped
+    expect(next.enhancer.wheelControls.seekStepSec).toBe(10);
+    expect(next.enhancer.playbackQol.channelDefaultTab).toBe('videos');
+    expect(next.enhancer.playbackQol.pauseAutoRewindSec).toBe(3);
+    expect(next.feedFilters.blockedChannels).toHaveLength(1);
+    expect(next.feedFilters.blockedChannels[0]?.identifier).toBe('@spam');
+    expect(next.feedFilters.blockedKeywords).toEqual(['clickbait', 'reaction']);
+    expect(next.feedFilters.minViews).toBe(5000);
+    expect(next.feedFilters.maxAgeDays).toBe(30);
+  });
+
   it('persists compiled CSS and SponsorBlock stats safely', async () => {
     expect(await loadCompiledCss()).toBe('');
     await saveCompiledCss('#shorts { display: none !important; }');

@@ -35,6 +35,7 @@ const EXCLUDED_FILE_PATTERNS = [
   /^\.env(?:\..+)?$/i, // excludes .env, .env.local, etc. (keeps .env.example explicitly below)
   /\.xpi$/i,
   /\.zip$/i,
+  /\.user\.js$/i,
   /\.log$/i,
   /^\.DS_Store$/,
   /^Thumbs\.db$/i,

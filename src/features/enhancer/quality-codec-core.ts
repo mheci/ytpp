@@ -7,16 +7,22 @@ import type {
   ActiveMediaStreamInfo,
   CodecLockSettings,
   CodecPreset,
+  PlaybackGuardsSettings,
   QualityFallbackStrategy,
   QualityLockSettings,
   VideoQualityLevel,
 } from '@shared/types';
+import {
+  DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  parsePlaybackGuardsSettings,
+} from './playback-guards-core';
 import { normalizeChannelKey } from './utils';
 
 export type {
   ActiveMediaStreamInfo,
   CodecLockSettings,
   CodecPreset,
+  PlaybackGuardsSettings,
   QualityFallbackStrategy,
   QualityLockSettings,
   VideoQualityLevel,
@@ -59,6 +65,7 @@ export interface QualityCodecBridgeConfig {
   version: 1;
   quality: QualityLockSettings;
   codec: CodecLockSettings;
+  playbackGuards?: PlaybackGuardsSettings;
   resolvedTargetQuality: VideoQualityLevel;
 }
 
@@ -487,6 +494,11 @@ export function parseBridgeConfig(raw: string | null | undefined): QualityCodecB
       typeof obj.resolvedTargetQuality === 'string' ? obj.resolvedTargetQuality : null,
     ) ?? targetQuality;
 
+  const playbackGuards =
+    obj.playbackGuards !== undefined
+      ? parsePlaybackGuardsSettings(obj.playbackGuards)
+      : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
+
   return {
     version: 1,
     quality: {
@@ -507,6 +519,7 @@ export function parseBridgeConfig(raw: string | null | undefined): QualityCodecB
       block60fps: Boolean(c.block60fps),
       blockHdr: Boolean(c.blockHdr),
     },
+    playbackGuards,
     resolvedTargetQuality,
   };
 }

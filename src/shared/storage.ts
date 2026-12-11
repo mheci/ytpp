@@ -7,7 +7,9 @@ import {
   SETTINGS_SCHEMA_VERSION,
 } from './defaults.js';
 import type {
+  BlockedChannelEntry,
   CategorySkipPolicy,
+  ChannelDefaultTab,
   CodecPreset,
   CustomElementRule,
   DeepPartial,
@@ -52,6 +54,14 @@ const VALID_FALLBACK_STRATEGIES = new Set<QualityFallbackStrategy>([
 ]);
 
 const VALID_CODEC_PRESETS = new Set<CodecPreset>(['auto', 'h264', 'vp9', 'av1', 'custom']);
+
+const VALID_CHANNEL_TABS = new Set<ChannelDefaultTab>([
+  'none',
+  'videos',
+  'shorts',
+  'streams',
+  'playlists',
+]);
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
@@ -119,6 +129,33 @@ function sanitizeCustomPresets(val: unknown): ElementPreset[] {
           : typeof item.homeGridColumns === 'number'
             ? clampNumber(item.homeGridColumns, 4, 2, 8)
             : null,
+    });
+  }
+  return out;
+}
+
+function sanitizeBlockedChannels(val: unknown): BlockedChannelEntry[] {
+  if (!Array.isArray(val)) return [];
+  const out: BlockedChannelEntry[] = [];
+  for (const item of val) {
+    if (!isRecord(item)) continue;
+    const identifier = asString(item.identifier, '').trim();
+    if (!identifier) continue;
+    const label = asString(item.label, '').trim();
+    const snoozeUntil =
+      item.snoozeUntil === null
+        ? null
+        : typeof item.snoozeUntil === 'number' && Number.isFinite(item.snoozeUntil)
+          ? item.snoozeUntil
+          : null;
+    out.push({
+      identifier,
+      ...(label ? { label } : {}),
+      addedAt:
+        typeof item.addedAt === 'number' && Number.isFinite(item.addedAt)
+          ? item.addedAt
+          : Date.now(),
+      snoozeUntil,
     });
   }
   return out;
@@ -279,7 +316,45 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
   const rawAudio = isRecord(rawEnh.audio) ? rawEnh.audio : {};
   const rawQuality = isRecord(rawEnh.quality) ? rawEnh.quality : {};
   const rawCodec = isRecord(rawEnh.codec) ? rawEnh.codec : {};
+  const rawGuards = isRecord(rawEnh.playbackGuards) ? rawEnh.playbackGuards : {};
+  const rawRyd = isRecord(rawEnh.ryd) ? rawEnh.ryd : {};
+  const rawWheel = isRecord(rawEnh.wheelControls) ? rawEnh.wheelControls : {};
+  const rawLinkCleaner = isRecord(rawEnh.linkCleaner) ? rawEnh.linkCleaner : {};
+  const rawQol = isRecord(rawEnh.playbackQol) ? rawEnh.playbackQol : {};
   const rawDeclick = isRecord(rawEnh.declickbait) ? rawEnh.declickbait : {};
+
+  // Feed Content Filters (top-level)
+  const rawFeed = isRecord(input.feedFilters) ? input.feedFilters : {};
+  const feedFilters = {
+    enabled: asBool(rawFeed.enabled, defaults.feedFilters.enabled),
+    blockedChannels:
+      rawFeed.blockedChannels !== undefined
+        ? sanitizeBlockedChannels(rawFeed.blockedChannels)
+        : [...defaults.feedFilters.blockedChannels],
+    blockedKeywords:
+      rawFeed.blockedKeywords !== undefined
+        ? asStringArray(rawFeed.blockedKeywords, [])
+            .map((k) => k.trim())
+            .filter(Boolean)
+        : [...defaults.feedFilters.blockedKeywords],
+    hideAutoDubbedCards: asBool(
+      rawFeed.hideAutoDubbedCards,
+      defaults.feedFilters.hideAutoDubbedCards,
+    ),
+    hideLiveStreams: asBool(rawFeed.hideLiveStreams, defaults.feedFilters.hideLiveStreams),
+    hidePremieres: asBool(rawFeed.hidePremieres, defaults.feedFilters.hidePremieres),
+    hideMixes: asBool(rawFeed.hideMixes, defaults.feedFilters.hideMixes),
+    hideWatchedCards: asBool(rawFeed.hideWatchedCards, defaults.feedFilters.hideWatchedCards),
+    dimWatchedCards: asBool(rawFeed.dimWatchedCards, defaults.feedFilters.dimWatchedCards),
+    minViews: clampNumber(rawFeed.minViews, defaults.feedFilters.minViews, 0, 1_000_000_000),
+    maxAgeDays: clampNumber(rawFeed.maxAgeDays, defaults.feedFilters.maxAgeDays, 0, 36500),
+  };
+
+  const channelDefaultTab: ChannelDefaultTab =
+    typeof rawQol.channelDefaultTab === 'string' &&
+    VALID_CHANNEL_TABS.has(rawQol.channelDefaultTab as ChannelDefaultTab)
+      ? (rawQol.channelDefaultTab as ChannelDefaultTab)
+      : defaults.enhancer.playbackQol.channelDefaultTab;
   const rawShot = isRecord(rawEnh.screenshot) ? rawEnh.screenshot : {};
   const rawControls = isRecord(rawEnh.playerControls) ? rawEnh.playerControls : {};
 
@@ -381,6 +456,110 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
       block60fps: asBool(rawCodec.block60fps, defaults.enhancer.codec.block60fps),
       blockHdr: asBool(rawCodec.blockHdr, defaults.enhancer.codec.blockHdr),
     },
+    playbackGuards: {
+      disableStableVolume: asBool(
+        rawGuards.disableStableVolume,
+        defaults.enhancer.playbackGuards.disableStableVolume,
+      ),
+      disableAmbientMode: asBool(
+        rawGuards.disableAmbientMode,
+        defaults.enhancer.playbackGuards.disableAmbientMode,
+      ),
+      disableVoiceBoost: asBool(
+        rawGuards.disableVoiceBoost,
+        defaults.enhancer.playbackGuards.disableVoiceBoost,
+      ),
+      blockAutoDubbed: asBool(
+        rawGuards.blockAutoDubbed,
+        defaults.enhancer.playbackGuards.blockAutoDubbed,
+      ),
+      showGuardToast: asBool(
+        rawGuards.showGuardToast,
+        defaults.enhancer.playbackGuards.showGuardToast,
+      ),
+    },
+    ryd: {
+      enabled: asBool(rawRyd.enabled, defaults.enhancer.ryd.enabled),
+      showRatioBar: asBool(rawRyd.showRatioBar, defaults.enhancer.ryd.showRatioBar),
+    },
+    wheelControls: {
+      enabled: asBool(rawWheel.enabled, defaults.enhancer.wheelControls.enabled),
+      volumeStep: clampNumber(rawWheel.volumeStep, defaults.enhancer.wheelControls.volumeStep, 1, 25),
+      seekStepSec: clampNumber(
+        rawWheel.seekStepSec,
+        defaults.enhancer.wheelControls.seekStepSec,
+        1,
+        60,
+      ),
+      speedStep: clampNumber(
+        rawWheel.speedStep,
+        defaults.enhancer.wheelControls.speedStep,
+        0.05,
+        1,
+      ),
+      enableVolumeWheel: asBool(
+        rawWheel.enableVolumeWheel,
+        defaults.enhancer.wheelControls.enableVolumeWheel,
+      ),
+      enableSeekWheel: asBool(
+        rawWheel.enableSeekWheel,
+        defaults.enhancer.wheelControls.enableSeekWheel,
+      ),
+      enableShiftSpeedWheel: asBool(
+        rawWheel.enableShiftSpeedWheel,
+        defaults.enhancer.wheelControls.enableShiftSpeedWheel,
+      ),
+    },
+    linkCleaner: {
+      enabled: asBool(rawLinkCleaner.enabled, defaults.enhancer.linkCleaner.enabled),
+      unwrapRedirects: asBool(
+        rawLinkCleaner.unwrapRedirects,
+        defaults.enhancer.linkCleaner.unwrapRedirects,
+      ),
+      stripTrackingParams: asBool(
+        rawLinkCleaner.stripTrackingParams,
+        defaults.enhancer.linkCleaner.stripTrackingParams,
+      ),
+      cleanClipboardCopy: asBool(
+        rawLinkCleaner.cleanClipboardCopy,
+        defaults.enhancer.linkCleaner.cleanClipboardCopy,
+      ),
+    },
+    playbackQol: {
+      autoConfirmContinueWatching: asBool(
+        rawQol.autoConfirmContinueWatching,
+        defaults.enhancer.playbackQol.autoConfirmContinueWatching,
+      ),
+      pauseAutoRewindSec: clampNumber(
+        rawQol.pauseAutoRewindSec,
+        defaults.enhancer.playbackQol.pauseAutoRewindSec,
+        0,
+        30,
+      ),
+      autoExitFullscreenOnEnd: asBool(
+        rawQol.autoExitFullscreenOnEnd,
+        defaults.enhancer.playbackQol.autoExitFullscreenOnEnd,
+      ),
+      autoPauseOnTabHide: asBool(
+        rawQol.autoPauseOnTabHide,
+        defaults.enhancer.playbackQol.autoPauseOnTabHide,
+      ),
+      autoResumeOnTabShow: asBool(
+        rawQol.autoResumeOnTabShow,
+        defaults.enhancer.playbackQol.autoResumeOnTabShow,
+      ),
+      channelDefaultTab,
+      enableFrameStepper: asBool(
+        rawQol.enableFrameStepper,
+        defaults.enhancer.playbackQol.enableFrameStepper,
+      ),
+      instantReplaySec: clampNumber(
+        rawQol.instantReplaySec,
+        defaults.enhancer.playbackQol.instantReplaySec,
+        1,
+        60,
+      ),
+    },
     declickbait: {
       normalizeTitles: asBool(
         rawDeclick.normalizeTitles,
@@ -453,6 +632,7 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
     history,
     sponsorBlock,
     elements,
+    feedFilters,
     enhancer,
   };
 }

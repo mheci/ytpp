@@ -261,6 +261,53 @@ body.ytpp-popup-body {
   color: var(--ytpp-prism-violet);
 }
 
+/* Playback Guards 2x2 Quick Grid */
+.ytpp-guards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.ytpp-guard-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--ytpp-radius-xs);
+  border: 1px solid var(--ytpp-border);
+  background: var(--ytpp-bg-subtle);
+  color: var(--ytpp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--ytpp-transition);
+}
+
+.ytpp-guard-pill:hover {
+  color: var(--ytpp-text);
+  border-color: var(--ytpp-border-strong);
+  background: var(--ytpp-surface-hover);
+}
+
+.ytpp-guard-pill.is-active {
+  background: var(--ytpp-emerald-soft);
+  border-color: var(--ytpp-emerald-border);
+  color: var(--ytpp-emerald);
+}
+
+.ytpp-guard-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ytpp-text-muted);
+  flex-shrink: 0;
+}
+
+.ytpp-guard-pill.is-active .ytpp-guard-dot {
+  background: var(--ytpp-emerald);
+}
+
 .ytpp-quick-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

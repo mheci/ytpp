@@ -11,6 +11,7 @@ import type {
   ActiveVideoState,
   CodecPreset,
   EnhancerSettings,
+  PlaybackGuardsSettings,
   VideoQualityLevel,
   YTPPSettings,
 } from '@shared/types';
@@ -21,7 +22,9 @@ import { AudioEnhancerController } from './audio';
 import { BookmarksPopoverController, type BookmarkDraft } from './bookmarks';
 import { CommandPaletteController, type PaletteCommand } from './command-palette';
 import { DeClickbaitController } from './declickbait';
+import { LinkCleanerController } from './link-cleaner';
 import { NavigationController, togglePictureInPicture } from './navigation';
+import { PlaybackQolController } from './playback-qol';
 import { PlayerControlsController } from './player-controls';
 import { QualityCodecController } from './quality-codec';
 import {
@@ -32,6 +35,7 @@ import { RemainingTimeController } from './remaining-time';
 import { captureVideoScreenshot, type ScreenshotAction } from './screenshot';
 import { SpeedController } from './speed';
 import { destroyEnhancerToasts, showEnhancerToast } from './toast';
+import { WheelControlsController } from './wheel-controls';
 import {
   extractCurrentChannelId,
   extractCurrentChannelName,
@@ -78,6 +82,9 @@ export class EnhancerSuite {
   public readonly abLoop: ABLoopController;
   public readonly audio: AudioEnhancerController;
   public readonly qualityCodec: QualityCodecController;
+  public readonly wheelControls: WheelControlsController;
+  public readonly linkCleaner: LinkCleanerController;
+  public readonly playbackQol: PlaybackQolController;
   public readonly navigation: NavigationController;
   public readonly declickbait: DeClickbaitController;
   public readonly remainingTime: RemainingTimeController;
@@ -164,6 +171,28 @@ export class EnhancerSuite {
     this.qualityCodec = new QualityCodecController({
       quality: this.settings.quality,
       codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
+    });
+
+    this.wheelControls = new WheelControlsController(
+      { ...this.settings.wheelControls },
+      {
+        onSpeedChanged: (speed) => {
+          this.speed.setSpeed(speed, { persist: true, showToast: false });
+        },
+      },
+    );
+
+    this.linkCleaner = new LinkCleanerController({ ...this.settings.linkCleaner });
+
+    this.playbackQol = new PlaybackQolController({
+      autoConfirmContinueWatching: this.settings.playbackQol.autoConfirmContinueWatching,
+      pauseAutoRewindSec: this.settings.playbackQol.pauseAutoRewindSec,
+      autoExitFullscreenOnEnd: this.settings.playbackQol.autoExitFullscreenOnEnd,
+      autoPauseOnTabHide: this.settings.playbackQol.autoPauseOnTabHide,
+      autoResumeOnTabShow: this.settings.playbackQol.autoResumeOnTabShow,
+      enableFrameStepper: this.settings.playbackQol.enableFrameStepper,
+      instantReplaySec: this.settings.playbackQol.instantReplaySec,
     });
 
     this.navigation = new NavigationController(
@@ -172,6 +201,7 @@ export class EnhancerSuite {
         autoTheaterMode: this.settings.autoTheaterMode,
         autoDisableAutoplay: this.settings.disableAutoplay,
         singleActiveVideoTab: this.settings.singleActiveVideoTab,
+        channelDefaultTab: this.settings.playbackQol.channelDefaultTab,
       },
       {
         onNotifyTabPlaying: (videoId) => {
@@ -262,6 +292,9 @@ export class EnhancerSuite {
     this.abLoop.start();
     this.audio.start();
     this.qualityCodec.start();
+    this.wheelControls.start();
+    this.linkCleaner.start();
+    this.playbackQol.start();
     this.declickbait.start();
     this.remainingTime.start();
     this.bookmarks.start();
@@ -302,6 +335,19 @@ export class EnhancerSuite {
     this.qualityCodec.updateConfig({
       quality: this.settings.quality,
       codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
+    });
+
+    this.wheelControls.updateConfig({ ...this.settings.wheelControls });
+    this.linkCleaner.updateConfig({ ...this.settings.linkCleaner });
+    this.playbackQol.updateConfig({
+      autoConfirmContinueWatching: this.settings.playbackQol.autoConfirmContinueWatching,
+      pauseAutoRewindSec: this.settings.playbackQol.pauseAutoRewindSec,
+      autoExitFullscreenOnEnd: this.settings.playbackQol.autoExitFullscreenOnEnd,
+      autoPauseOnTabHide: this.settings.playbackQol.autoPauseOnTabHide,
+      autoResumeOnTabShow: this.settings.playbackQol.autoResumeOnTabShow,
+      enableFrameStepper: this.settings.playbackQol.enableFrameStepper,
+      instantReplaySec: this.settings.playbackQol.instantReplaySec,
     });
 
     this.navigation.updateConfig({
@@ -309,6 +355,7 @@ export class EnhancerSuite {
       autoTheaterMode: this.settings.autoTheaterMode,
       autoDisableAutoplay: this.settings.disableAutoplay,
       singleActiveVideoTab: this.settings.singleActiveVideoTab,
+      channelDefaultTab: this.settings.playbackQol.channelDefaultTab,
     });
 
     this.declickbait.updateConfig({
@@ -451,6 +498,11 @@ export class EnhancerSuite {
         return { handled: true, data: { ok: true, ...result } };
       }
 
+      case 'UI_SET_PLAYBACK_GUARDS': {
+        const guards = this.applyPlaybackGuardsUpdate(message.guards);
+        return { handled: true, data: { ok: true, guards } };
+      }
+
       case 'UI_GET_MEDIA_INFO': {
         const info = await this.qualityCodec.queryMediaInfo(220);
         return { handled: true, data: info };
@@ -579,7 +631,123 @@ export class EnhancerSuite {
       });
     }
 
-    // 4. A-B Loop controls
+    // 3d. Playback Guards toggles (Stable Volume, Ambient Mode, Voice Boost, Auto-Dubbed)
+    const guards = this.settings.playbackGuards;
+    commands.push(
+      {
+        id: 'guard-stable-volume',
+        title: 'Toggle Block Stable Volume',
+        subtitle: 'Disable YouTube dynamic volume compression (DRC)',
+        category: 'Audio',
+        keywords: ['stable', 'volume', 'drc', 'compression', 'guard', 'audio'],
+        badge: guards.disableStableVolume ? 'ON' : 'OFF',
+        run: () => {
+          this.applyPlaybackGuardsUpdate(
+            { disableStableVolume: !this.settings.playbackGuards.disableStableVolume },
+            `Block Stable Volume ${!this.settings.playbackGuards.disableStableVolume ? 'ON' : 'OFF'}`,
+          );
+        },
+      },
+      {
+        id: 'guard-ambient-mode',
+        title: 'Toggle Block Ambient Mode',
+        subtitle: 'Disable cinematic glow & background GPU canvas overhead',
+        category: 'Player',
+        keywords: ['ambient', 'cinematic', 'glow', 'lighting', 'gpu', 'guard'],
+        badge: guards.disableAmbientMode ? 'ON' : 'OFF',
+        run: () => {
+          this.applyPlaybackGuardsUpdate(
+            { disableAmbientMode: !this.settings.playbackGuards.disableAmbientMode },
+            `Block Ambient Mode ${!this.settings.playbackGuards.disableAmbientMode ? 'ON' : 'OFF'}`,
+          );
+        },
+      },
+      {
+        id: 'guard-voice-boost',
+        title: 'Toggle Block Voice Boost',
+        subtitle: 'Disable YouTube speech/voice boost audio filter',
+        category: 'Audio',
+        keywords: ['voice', 'boost', 'speech', 'audio', 'guard'],
+        badge: guards.disableVoiceBoost ? 'ON' : 'OFF',
+        run: () => {
+          this.applyPlaybackGuardsUpdate(
+            { disableVoiceBoost: !this.settings.playbackGuards.disableVoiceBoost },
+            `Block Voice Boost ${!this.settings.playbackGuards.disableVoiceBoost ? 'ON' : 'OFF'}`,
+          );
+        },
+      },
+      {
+        id: 'guard-auto-dubbed',
+        title: 'Toggle Block Auto-Dubbed Audio',
+        subtitle: 'Force Original audio track instead of AI auto-dubbed tracks',
+        category: 'Audio',
+        keywords: ['dubbed', 'auto-dub', 'original', 'audio', 'language', 'track', 'guard'],
+        badge: guards.blockAutoDubbed ? 'ON' : 'OFF',
+        run: () => {
+          this.applyPlaybackGuardsUpdate(
+            { blockAutoDubbed: !this.settings.playbackGuards.blockAutoDubbed },
+            `Block Auto-Dubbed Audio ${!this.settings.playbackGuards.blockAutoDubbed ? 'ON' : 'OFF'}`,
+          );
+        },
+      },
+    );
+
+    // 4. A-B Loop & Quick QoL controls
+    commands.push(
+      {
+        id: 'instant-replay',
+        title: `Instant Replay (-${this.settings.playbackQol.instantReplaySec || 10}s)`,
+        subtitle: 'Jump back immediately to re-watch the last few seconds',
+        category: 'Player',
+        keywords: ['replay', 'rewind', 'back', 'jump', 'instant'],
+        shortcut: 'Alt+J',
+        run: () => {
+          this.playbackQol.instantReplay();
+        },
+      },
+      {
+        id: 'step-frame-forward',
+        title: 'Step Frame Forward (+1 frame)',
+        subtitle: 'Pause and advance exactly 1 video frame',
+        category: 'Player',
+        keywords: ['frame', 'step', 'forward', 'next'],
+        shortcut: 'Alt+.',
+        run: () => {
+          this.playbackQol.stepFrame(1);
+        },
+      },
+      {
+        id: 'step-frame-back',
+        title: 'Step Frame Backward (-1 frame)',
+        subtitle: 'Pause and rewind exactly 1 video frame',
+        category: 'Player',
+        keywords: ['frame', 'step', 'backward', 'prev'],
+        shortcut: 'Alt+,',
+        run: () => {
+          this.playbackQol.stepFrame(-1);
+        },
+      },
+      {
+        id: 'toggle-wheel-controls',
+        title: 'Toggle Mouse-Wheel Player Controls',
+        subtitle: 'Scroll player for volume, scrubber for seek, Shift+Scroll for speed',
+        category: 'Player',
+        keywords: ['wheel', 'scroll', 'mouse', 'volume', 'seek', 'speed'],
+        badge: this.settings.wheelControls.enabled ? 'ON' : 'OFF',
+        run: () => {
+          const next = !this.settings.wheelControls.enabled;
+          this.settings.wheelControls = { ...this.settings.wheelControls, enabled: next };
+          this.wheelControls.updateConfig({ ...this.settings.wheelControls });
+          void sendMessage({
+            type: 'SETTINGS_UPDATE',
+            patch: { enhancer: { wheelControls: { enabled: next } } },
+          });
+          showEnhancerToast(`Mouse-Wheel Controls ${next ? 'ON' : 'OFF'}`, 'info', 1600);
+        },
+      },
+    );
+
+    // 4b. A-B Loop controls
     commands.push(
       {
         id: 'ab-loop-set-a',
@@ -764,6 +932,7 @@ export class EnhancerSuite {
     this.qualityCodec.updateConfig({
       quality: this.settings.quality,
       codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
     });
 
     this.persistAudioSettings(patch);
@@ -817,6 +986,7 @@ export class EnhancerSuite {
     this.qualityCodec.updateConfig({
       quality: this.settings.quality,
       codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
     });
 
     void sendMessage({
@@ -921,6 +1091,7 @@ export class EnhancerSuite {
     this.qualityCodec.updateConfig({
       quality: this.settings.quality,
       codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
     });
 
     void sendMessage({
@@ -954,6 +1125,37 @@ export class EnhancerSuite {
     return { preset: nextCodec.preset, reloadRecommended: changed };
   }
 
+  private applyPlaybackGuardsUpdate(
+    patch: Partial<PlaybackGuardsSettings>,
+    toastMsg?: string,
+  ): PlaybackGuardsSettings {
+    this.settings.playbackGuards = {
+      ...this.settings.playbackGuards,
+      ...patch,
+    };
+
+    this.qualityCodec.updateConfig({
+      quality: this.settings.quality,
+      codec: this.settings.codec,
+      playbackGuards: this.settings.playbackGuards,
+    });
+
+    void sendMessage({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          playbackGuards: { ...this.settings.playbackGuards },
+        },
+      },
+    });
+
+    if (toastMsg) {
+      showEnhancerToast(toastMsg, 'info', 1800);
+    }
+
+    return { ...this.settings.playbackGuards };
+  }
+
   private openSponsorBlockSubmit(): void {
     if (this.callbacks.onOpenSponsorBlockSubmit) {
       this.callbacks.onOpenSponsorBlockSubmit();
@@ -979,6 +1181,11 @@ export class EnhancerSuite {
       audio: { ...s.audio },
       quality: { ...s.quality, channelQualities: { ...s.quality.channelQualities } },
       codec: { ...s.codec },
+      playbackGuards: { ...s.playbackGuards },
+      ryd: { ...s.ryd },
+      wheelControls: { ...s.wheelControls },
+      linkCleaner: { ...s.linkCleaner },
+      playbackQol: { ...s.playbackQol },
       declickbait: { ...s.declickbait },
       screenshot: { ...s.screenshot },
       playerControls: { ...s.playerControls },
@@ -991,6 +1198,9 @@ export class EnhancerSuite {
     this.abLoop.destroy();
     this.audio.destroy();
     this.qualityCodec.destroy();
+    this.wheelControls.destroy();
+    this.linkCleaner.destroy();
+    this.playbackQol.destroy();
     this.navigation.destroy();
     this.declickbait.destroy();
     this.remainingTime.destroy();
@@ -1015,7 +1225,10 @@ export * from './audio';
 export * from './bookmarks';
 export * from './command-palette';
 export * from './declickbait';
+export * from './link-cleaner';
 export * from './navigation';
+export * from './playback-guards-core';
+export * from './playback-qol';
 export * from './player-controls';
 export * from './quality-codec';
 export * from './quality-codec-core';
@@ -1024,3 +1237,4 @@ export * from './screenshot';
 export * from './speed';
 export * from './toast';
 export * from './utils';
+export * from './wheel-controls';

@@ -56,6 +56,14 @@ describe('EnhancerSuite orchestrator', () => {
     expect(ids.has('codec-h264')).toBe(true);
     expect(ids.has('codec-vp9')).toBe(true);
     expect(ids.has('codec-av1')).toBe(true);
+    expect(ids.has('guard-stable-volume')).toBe(true);
+    expect(ids.has('guard-ambient-mode')).toBe(true);
+    expect(ids.has('guard-voice-boost')).toBe(true);
+    expect(ids.has('guard-auto-dubbed')).toBe(true);
+    expect(ids.has('instant-replay')).toBe(true);
+    expect(ids.has('step-frame-forward')).toBe(true);
+    expect(ids.has('step-frame-back')).toBe(true);
+    expect(ids.has('toggle-wheel-controls')).toBe(true);
 
     const pickerCmd = commands.find((c) => c.id === 'toggle-element-picker');
     pickerCmd?.run();
@@ -260,6 +268,39 @@ describe('EnhancerSuite orchestrator', () => {
 
     const mediaRes = await suite.handleMessage({ type: 'UI_GET_MEDIA_INFO' });
     expect(mediaRes.handled).toBe(true);
+
+    sendSpy.mockClear();
+    const guardsRes = await suite.handleMessage({
+      type: 'UI_SET_PLAYBACK_GUARDS',
+      guards: { disableAmbientMode: false, blockAutoDubbed: true },
+    });
+    expect(guardsRes).toEqual({
+      handled: true,
+      data: {
+        ok: true,
+        guards: {
+          disableStableVolume: true,
+          disableAmbientMode: false,
+          disableVoiceBoost: true,
+          blockAutoDubbed: true,
+          showGuardToast: true,
+        },
+      },
+    });
+    expect(sendSpy).toHaveBeenCalledWith({
+      type: 'SETTINGS_UPDATE',
+      patch: {
+        enhancer: {
+          playbackGuards: {
+            disableStableVolume: true,
+            disableAmbientMode: false,
+            disableVoiceBoost: true,
+            blockAutoDubbed: true,
+            showGuardToast: true,
+          },
+        },
+      },
+    });
 
     suite.destroy();
   });
