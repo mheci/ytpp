@@ -51,6 +51,16 @@
               "strict_min_version": "128.0"
             }
           }
+        },
+        {
+          "version": "2.2.0",
+          "update_link": "https://github.com/mheci/ytpp/releases/download/v2.2.0/ytpp-2.2.0.xpi",
+          "update_hash": "sha256:858909a5e3ecb4de0dd73a4fb3a0c73620cdafed9348704ed90da480b8e0f9aa",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "128.0"
+            }
+          }
         }
       ]
     }
