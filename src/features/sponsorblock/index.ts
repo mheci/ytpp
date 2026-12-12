@@ -3,7 +3,6 @@ export * from './categories';
 export * from './cache';
 export * from './api';
 export * from './engine';
-export * from './dom-utils';
 export * from './progress-bar';
 export * from './overlay';
 export * from './submit-ui';

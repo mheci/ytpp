@@ -6,23 +6,7 @@
  */
 
 import { initMainWorldQualityCodecBridge } from '@features/enhancer/main-world-runtime';
-
-function isKillSwitched(): boolean {
-  try {
-    const param = new URLSearchParams(window.location.search).get('ytpp');
-    if (param === 'off') {
-      window.sessionStorage.setItem('ytpp_disabled', '1');
-      return true;
-    }
-    if (param === 'on') {
-      window.sessionStorage.removeItem('ytpp_disabled');
-      return false;
-    }
-    return window.sessionStorage.getItem('ytpp_disabled') === '1';
-  } catch {
-    return false;
-  }
-}
+import { isKillSwitched } from '@shared/bridge';
 
 if (!isKillSwitched()) {
   initMainWorldQualityCodecBridge();

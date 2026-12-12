@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  DEFAULT_ENHANCER_TOAST_MS,
+} from '../../src/features/enhancer/toast';
+import {
   DEFAULT_PLAYBACK_GUARDS_LOCAL,
   YTPP_AMBIENT_STYLE_ID,
   YTPP_GUARD_EVENT,
@@ -389,6 +392,36 @@ describe('MAIN-world & ISOLATED-world Playback Guards enforcement', () => {
     expect(document.getElementById(YTPP_AMBIENT_STYLE_ID)).toBeNull();
     expect(store.size).toBe(0);
     expect(setDrcUserPreference).not.toHaveBeenCalled();
+
+    bridge.destroy();
+  });
+
+  it('hardens disableAutoplay in MAIN-world (yt-player-autonav + setAutonav(false) + setAutonavState(1)) and defaults toast timeout to 4000ms', () => {
+    expect(DEFAULT_ENHANCER_TOAST_MS).toBe(4000);
+
+    const setAutonav = vi.fn();
+    const setAutonavState = vi.fn();
+    const player = document.createElement('div') as unknown as YouTubeMoviePlayerLike;
+    player.id = 'movie_player';
+    player.setAutonav = setAutonav;
+    player.setAutonavState = setAutonavState;
+    document.body.appendChild(player);
+
+    const cfg: QualityCodecBridgeConfig = {
+      version: 1,
+      quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS },
+      codec: { ...DEFAULT_CODEC_LOCK_SETTINGS },
+      playbackGuards: { ...DEFAULT_PLAYBACK_GUARDS_LOCAL },
+      disableAutoplay: true,
+      resolvedTargetQuality: 'auto',
+    };
+    window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serializeBridgeConfig(cfg));
+
+    const bridge = initMainWorldQualityCodecBridge({ forceReinit: true });
+
+    expect(store.get(YT_GUARD_STORAGE_KEYS.autonav)).toBeTruthy();
+    expect(setAutonav).toHaveBeenCalledWith(false);
+    expect(setAutonavState).toHaveBeenCalledWith(1);
 
     bridge.destroy();
   });

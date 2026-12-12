@@ -20,7 +20,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('PopupApp UI (v2.1.0 Nothing YT)', () => {
+describe('PopupApp UI (v2.2.0 Nothing YT)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
   let tabMessages: YTPPMessage[];
@@ -110,7 +110,7 @@ describe('PopupApp UI (v2.1.0 Nothing YT)', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '2.1.0' }),
+        getManifest: () => ({ version: '2.2.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           runtimeMessages.push(msg);
           switch (msg.type) {
@@ -225,7 +225,7 @@ describe('PopupApp UI (v2.1.0 Nothing YT)', () => {
     render(<PopupApp />, container);
     await flushUi();
 
-    expect(container.textContent).toContain('YTPP (2.1)');
+    expect(container.textContent).toContain('YTPP (2.2)');
     expect(container.querySelector('svg[aria-label="YTPP Nothing (YT) Emblem"]')).toBeTruthy();
     expect(container.textContent).toContain('Watch');
     expect(container.textContent).toContain('All features are OFF by default');
@@ -303,7 +303,7 @@ describe('PopupApp UI (v2.1.0 Nothing YT)', () => {
     await flushUi();
     expect(tabMessages.some((m) => m.type === 'UI_SET_SPEED' && m.speed === 2)).toBe(true);
 
-    // Click Clean Focus preset — must NOT double-write SETTINGS_UPDATE when ELEMENTS_APPLY_PRESET succeeds
+    // Click Clean Focus preset - must NOT double-write SETTINGS_UPDATE when ELEMENTS_APPLY_PRESET succeeds
     const updatesBefore = runtimeMessages.filter((m) => m.type === 'SETTINGS_UPDATE').length;
     const cleanFocusBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Clean Focus'),

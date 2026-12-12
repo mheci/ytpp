@@ -5,7 +5,15 @@
  * or extension-origin IndexedDB (`ytpp_history_db`).
  */
 
-import { compileElementCss, createCustomElementRule } from '@features/elements/css-engine';
+import {
+  handleElementsBackgroundMessage,
+  isElementsBackgroundMessage,
+} from '@features/elements/background-handler';
+import { compileElementCss } from '@features/elements/css-engine';
+import {
+  handleFeedFilterBackgroundMessage,
+  isFeedFilterBackgroundMessage,
+} from '@features/feed-filters/background-handler';
 import { getHistoryDb, type HistoryDatabase } from '@features/history/db';
 import { handleHistoryMessage, isHistoryMessage } from '@features/history/background-handler';
 import { RydBackgroundHandler } from '@features/ryd/background-handler';
@@ -39,7 +47,6 @@ const CONTENT_FORWARDED_ACTIONS = new Set<YTPPMessage['type']>([
   'UI_CAPTURE_SCREENSHOT',
   'UI_OPEN_SPONSOR_SUBMIT',
   'UI_SET_SPEED',
-  'UI_SET_AUDIO',
   'UI_SET_QUALITY',
   'UI_SET_CODEC',
   'UI_SET_PLAYBACK_GUARDS',
@@ -55,6 +62,7 @@ export interface BackgroundRouterDeps {
   openOptions?: (hash?: string) => Promise<void>;
   pauseOtherTabs?: (activeTabId?: number) => Promise<void>;
   forwardToActiveTab?: (msg: YTPPMessage) => Promise<YTPPResponse<unknown>>;
+  broadcastToYouTubeTabs?: (msg: YTPPMessage) => Promise<void>;
 }
 
 export interface BackgroundRouter {
@@ -90,6 +98,21 @@ async function defaultForwardToActiveTab(msg: YTPPMessage): Promise<YTPPResponse
   return sendTabMessage(tab.id, msg);
 }
 
+async function defaultBroadcastToYouTubeTabs(msg: YTPPMessage): Promise<void> {
+  const api = getBrowser();
+  if (!api?.tabs?.query) return;
+  try {
+    const tabs = await api.tabs.query({ url: 'https://*.youtube.com/*' });
+    await Promise.allSettled(
+      tabs
+        .filter((tab) => typeof tab.id === 'number')
+        .map((tab) => sendTabMessage(tab.id as number, msg)),
+    );
+  } catch {
+    // Ignore tab query errors when tabs are closing
+  }
+}
+
 export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): BackgroundRouter {
   const historyDb = deps.historyDb ?? getHistoryDb();
   const sponsorBlock = deps.sponsorBlock ?? new SponsorBlockBackgroundHandler();
@@ -97,6 +120,8 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
   const openOptions = deps.openOptions ?? openExtensionOptions;
   const pauseOtherTabs = deps.pauseOtherTabs ?? defaultPauseOtherYouTubeTabs;
   const forwardToActiveTab = deps.forwardToActiveTab ?? defaultForwardToActiveTab;
+  const broadcastToYouTubeTabs = deps.broadcastToYouTubeTabs ?? defaultBroadcastToYouTubeTabs;
+  let audioUpdateChain: Promise<void> = Promise.resolve();
 
   async function syncCompiledCss(settings: YTPPSettings): Promise<string> {
     const css =
@@ -162,6 +187,15 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
         const next = await updateSettings(msg.patch);
         const withId = await ensureSponsorBlockUserId(next);
         await syncCompiledCss(withId);
+        if (msg.patch.enhancer?.audio !== undefined) {
+          await broadcastToYouTubeTabs({
+            type: 'UI_SET_AUDIO',
+            boostPercent: withId.enhancer.audio.boostPercent,
+            nightMode: withId.enhancer.audio.nightMode,
+            monoDownmix: withId.enhancer.audio.monoDownmix,
+            fromBroadcast: true,
+          });
+        }
         return okResponse(withId);
       }
 
@@ -169,6 +203,13 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
         const fresh = await resetSettings();
         const withId = await ensureSponsorBlockUserId(fresh);
         await syncCompiledCss(withId);
+        await broadcastToYouTubeTabs({
+          type: 'UI_SET_AUDIO',
+          boostPercent: withId.enhancer.audio.boostPercent,
+          nightMode: withId.enhancer.audio.nightMode,
+          monoDownmix: withId.enhancer.audio.monoDownmix,
+          fromBroadcast: true,
+        });
         return okResponse(withId);
       }
 
@@ -198,95 +239,13 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
       }
 
       // 4. Element Controller mutations
-      if (msg.type === 'ELEMENTS_ADD_CUSTOM_RULE') {
-        const created = createCustomElementRule(msg.rule.selector, msg.rule.label, {
-          cssMode: msg.rule.cssMode,
-        });
-        if (!created.ok) {
-          return errorResponse(created.reason);
-        }
-        const newRule = { ...created.rule, enabled: msg.rule.enabled };
-
-        const current = await loadSettings();
-        const alreadyExists = current.elements.customRules.find(
-          (r) => r.selector === newRule.selector && r.cssMode === newRule.cssMode,
-        );
-        if (alreadyExists) {
-          const updatedRules = current.elements.customRules.map((r) =>
-            r.id === alreadyExists.id
-              ? { ...r, enabled: newRule.enabled, label: newRule.label }
-              : r,
-          );
-          const next = await updateSettings({
-            elements: { enabled: true, customRules: updatedRules },
-          });
-          await syncCompiledCss(next);
-          const returnedRule =
-            updatedRules.find((r) => r.id === alreadyExists.id) ?? alreadyExists;
-          return okResponse(returnedRule);
-        }
-
-        const next = await updateSettings({
-          elements: {
-            enabled: true,
-            customRules: [...current.elements.customRules, newRule],
-          },
-        });
-        await syncCompiledCss(next);
-        return okResponse(newRule);
+      if (isElementsBackgroundMessage(msg)) {
+        return handleElementsBackgroundMessage(msg, { syncCompiledCss });
       }
 
-      if (msg.type === 'ELEMENTS_APPLY_PRESET') {
-        const current = await loadSettings();
-        const hasRules =
-          msg.enabledRuleIds.length > 0 ||
-          (msg.homeGridColumns !== undefined && msg.homeGridColumns !== null);
-        const next = await updateSettings({
-          elements: {
-            enabled: hasRules ? true : current.elements.enabled,
-            activePresetId: msg.presetId,
-            enabledRuleIds: [...msg.enabledRuleIds],
-            homeGridColumns:
-              msg.homeGridColumns !== undefined
-                ? msg.homeGridColumns
-                : current.elements.homeGridColumns,
-          },
-        });
-        await syncCompiledCss(next);
-        return okResponse(next);
-      }
-
-      // 4b. Feed Content Filters — Block Channel
-      if (msg.type === 'FEED_BLOCK_CHANNEL') {
-        const identifier = msg.channel.identifier.trim();
-        if (!identifier) {
-          return errorResponse('Channel identifier cannot be empty.');
-        }
-        const current = await loadSettings();
-        const norm = identifier.toLowerCase();
-        const existingIdx = current.feedFilters.blockedChannels.findIndex(
-          (entry) => entry.identifier.toLowerCase() === norm,
-        );
-        const entry = {
-          identifier,
-          ...(msg.channel.label?.trim() ? { label: msg.channel.label.trim() } : {}),
-          addedAt:
-            typeof msg.channel.addedAt === 'number' && Number.isFinite(msg.channel.addedAt)
-              ? msg.channel.addedAt
-              : Date.now(),
-          snoozeUntil: msg.channel.snoozeUntil ?? null,
-        };
-        const nextList =
-          existingIdx >= 0
-            ? current.feedFilters.blockedChannels.map((c, idx) => (idx === existingIdx ? entry : c))
-            : [...current.feedFilters.blockedChannels, entry];
-        const next = await updateSettings({
-          feedFilters: {
-            enabled: true,
-            blockedChannels: nextList,
-          },
-        });
-        return okResponse(next);
+      // 4b. Feed Content Filters - Block Channel
+      if (isFeedFilterBackgroundMessage(msg)) {
+        return handleFeedFilterBackgroundMessage(msg);
       }
 
       // 5. Cross-tab & UI coordination
@@ -295,6 +254,33 @@ export function createBackgroundRouter(deps: BackgroundRouterDeps = {}): Backgro
         if (settings.enhancer.singleActiveVideoTab) {
           await pauseOtherTabs(sender?.tab?.id);
         }
+        return okResponse({ ok: true as const });
+      }
+
+      if (msg.type === 'UI_SET_AUDIO') {
+        const audioPatch: Partial<YTPPSettings['enhancer']['audio']> = {};
+        if (msg.boostPercent !== undefined) audioPatch.boostPercent = msg.boostPercent;
+        if (msg.nightMode !== undefined) audioPatch.nightMode = msg.nightMode;
+        if (msg.monoDownmix !== undefined) audioPatch.monoDownmix = msg.monoDownmix;
+
+        // Serialize audio persistence so rapid slider drags never race or overwrite newer values
+        let persistedAudio: YTPPSettings['enhancer']['audio'] | null = null;
+        audioUpdateChain = audioUpdateChain
+          .catch(() => undefined)
+          .then(async () => {
+            const next = await updateSettings({ enhancer: { audio: audioPatch } });
+            persistedAudio = next.enhancer.audio;
+          });
+        await audioUpdateChain;
+
+        const effectiveAudio = persistedAudio ?? (await loadSettings()).enhancer.audio;
+        await broadcastToYouTubeTabs({
+          type: 'UI_SET_AUDIO',
+          boostPercent: effectiveAudio.boostPercent,
+          nightMode: effectiveAudio.nightMode,
+          monoDownmix: effectiveAudio.monoDownmix,
+          fromBroadcast: true,
+        });
         return okResponse({ ok: true as const });
       }
 

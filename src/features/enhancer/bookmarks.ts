@@ -62,7 +62,7 @@ const BOOKMARK_CSS = `
   right: 16px;
   z-index: 2147483645;
   pointer-events: none !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Roboto, "YouTube Sans", Arial, sans-serif;
 }
 :host([data-in-player="true"]) {
   position: absolute;
@@ -71,24 +71,25 @@ const BOOKMARK_CSS = `
 }
 .ytpp-bm-card {
   width: min(344px, calc(100vw - 32px));
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 16px;
-  background: var(--ytpp-bg, #000000);
-  color: var(--ytpp-fg, #ffffff);
-  border: 1px solid var(--ytpp-border, #262626);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.64);
+  background: var(--ytpp-bg, rgba(15, 15, 15, 0.94));
+  color: var(--ytpp-fg, #f1f1f1);
+  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   gap: 10px;
   pointer-events: auto;
 }
 .ytpp-bm-card[data-theme="light"] {
-  --ytpp-bg: #ffffff;
-  --ytpp-fg: #000000;
-  --ytpp-muted: #6e6e6e;
-  --ytpp-border: #d4d4cf;
-  --ytpp-input-bg: #f4f4f2;
-  --ytpp-cta-bg: #000000;
+  --ytpp-bg: rgba(255, 255, 255, 0.96);
+  --ytpp-fg: #0f0f0f;
+  --ytpp-muted: #606060;
+  --ytpp-border: #e5e5e5;
+  --ytpp-input-bg: #f2f2f2;
+  --ytpp-cta-bg: #0f0f0f;
   --ytpp-cta-fg: #ffffff;
 }
 .ytpp-bm-header {
@@ -101,26 +102,21 @@ const BOOKMARK_CSS = `
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-size: 13px;
+  font-weight: 600;
 }
 .ytpp-bm-time-badge {
   padding: 2px 8px;
-  border-radius: 999px;
-  background: #d71921;
+  border-radius: 18px;
+  background: #ff0033;
   color: #ffffff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 .ytpp-bm-video-title {
   font-size: 12px;
-  color: var(--ytpp-muted, #8c8c8c);
+  color: var(--ytpp-muted, #aaaaaa);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -128,17 +124,17 @@ const BOOKMARK_CSS = `
 .ytpp-bm-input {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 12px;
-  border: 1px solid var(--ytpp-border, #262626);
-  background: var(--ytpp-input-bg, #111111);
-  color: var(--ytpp-fg, #ffffff);
+  border-radius: 8px;
+  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.14));
+  background: var(--ytpp-input-bg, rgba(255, 255, 255, 0.08));
+  color: var(--ytpp-fg, #f1f1f1);
   font: inherit;
   font-size: 13px;
   padding: 9px 12px;
   outline: none;
 }
 .ytpp-bm-input:focus {
-  border-color: var(--ytpp-fg, #ffffff);
+  border-color: var(--ytpp-fg, #f1f1f1);
 }
 .ytpp-bm-actions {
   display: flex;
@@ -147,11 +143,8 @@ const BOOKMARK_CSS = `
   gap: 8px;
 }
 .ytpp-bm-hint {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ytpp-muted, #8c8c8c);
+  font-size: 11px;
+  color: var(--ytpp-muted, #aaaaaa);
 }
 .ytpp-bm-btn-group {
   display: flex;
@@ -160,37 +153,34 @@ const BOOKMARK_CSS = `
 .ytpp-bm-btn {
   appearance: none;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 18px;
   padding: 6px 14px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 .ytpp-bm-btn.cancel {
   background: transparent;
-  border-color: var(--ytpp-border, #262626);
-  color: var(--ytpp-muted, #8c8c8c);
+  border-color: var(--ytpp-border, rgba(255, 255, 255, 0.14));
+  color: var(--ytpp-muted, #aaaaaa);
 }
 .ytpp-bm-btn.cancel:hover {
-  color: var(--ytpp-fg, #ffffff);
-  border-color: var(--ytpp-fg, #ffffff);
+  color: var(--ytpp-fg, #f1f1f1);
+  background: rgba(255, 255, 255, 0.1);
 }
 .ytpp-bm-btn.save {
-  background: var(--ytpp-cta-bg, #ffffff);
-  color: var(--ytpp-cta-fg, #000000);
+  background: var(--ytpp-cta-bg, #f1f1f1);
+  color: var(--ytpp-cta-fg, #0f0f0f);
 }
 .ytpp-bm-btn.save:hover {
-  background: #d71921;
+  background: #ff0033;
   color: #ffffff;
 }
 .ytpp-bm-close {
   appearance: none;
-  border: 1px solid var(--ytpp-border, #262626);
+  border: 1px solid var(--ytpp-border, rgba(255, 255, 255, 0.12));
   background: transparent;
-  color: var(--ytpp-muted, #8c8c8c);
+  color: var(--ytpp-muted, #aaaaaa);
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
@@ -199,8 +189,8 @@ const BOOKMARK_CSS = `
   border-radius: 999px;
 }
 .ytpp-bm-close:hover {
-  color: var(--ytpp-fg, #ffffff);
-  border-color: var(--ytpp-fg, #ffffff);
+  color: var(--ytpp-fg, #f1f1f1);
+  background: rgba(255, 255, 255, 0.1);
 }
 `;
 

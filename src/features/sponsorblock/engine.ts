@@ -146,6 +146,8 @@ export class SponsorBlockEngine {
   private readonly boundOnPlay: () => void;
   private readonly boundOnPauseOrEnd: () => void;
   private readonly boundOnSeeking: () => void;
+  private readonly boundOnVisibilityChange: () => void;
+  private visibilityListenerAttached = false;
 
   constructor(options: SponsorBlockEngineOptions = {}) {
     this.settings = options.settings ?? createDefaultSponsorBlockSettings();
@@ -157,6 +159,14 @@ export class SponsorBlockEngine {
     this.boundOnPlay = () => this.syncPollingTimer();
     this.boundOnPauseOrEnd = () => this.stopPollingTimer();
     this.boundOnSeeking = () => this.handleUserSeek();
+    this.boundOnVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.stopPollingTimer();
+      } else {
+        this.syncPollingTimer();
+        this.evaluateCurrentTime();
+      }
+    };
   }
 
   attach(video: HTMLVideoElement): void {
@@ -165,12 +175,17 @@ export class SponsorBlockEngine {
 
     this.video = video;
 
-    video.addEventListener('timeupdate', this.boundOnTimeUpdate);
-    video.addEventListener('play', this.boundOnPlay);
-    video.addEventListener('playing', this.boundOnPlay);
-    video.addEventListener('pause', this.boundOnPauseOrEnd);
-    video.addEventListener('ended', this.boundOnPauseOrEnd);
-    video.addEventListener('seeking', this.boundOnSeeking);
+    video.addEventListener('timeupdate', this.boundOnTimeUpdate, { passive: true });
+    video.addEventListener('play', this.boundOnPlay, { passive: true });
+    video.addEventListener('playing', this.boundOnPlay, { passive: true });
+    video.addEventListener('pause', this.boundOnPauseOrEnd, { passive: true });
+    video.addEventListener('ended', this.boundOnPauseOrEnd, { passive: true });
+    video.addEventListener('seeking', this.boundOnSeeking, { passive: true });
+
+    if (typeof document !== 'undefined' && !this.visibilityListenerAttached) {
+      document.addEventListener('visibilitychange', this.boundOnVisibilityChange, { passive: true });
+      this.visibilityListenerAttached = true;
+    }
 
     this.syncPollingTimer();
     this.evaluateCurrentTime();
@@ -180,6 +195,11 @@ export class SponsorBlockEngine {
     this.stopPollingTimer();
     this.restoreMuteState();
     this.clearManualSkipPrompt();
+
+    if (typeof document !== 'undefined' && this.visibilityListenerAttached) {
+      document.removeEventListener('visibilitychange', this.boundOnVisibilityChange);
+      this.visibilityListenerAttached = false;
+    }
 
     if (this.video) {
       this.video.removeEventListener('timeupdate', this.boundOnTimeUpdate);
@@ -539,7 +559,9 @@ export class SponsorBlockEngine {
   }
 
   private syncPollingTimer(): void {
+    const isHidden = typeof document !== 'undefined' && document.hidden;
     const shouldPoll =
+      !isHidden &&
       this.video !== null &&
       !this.video.paused &&
       !this.video.ended &&

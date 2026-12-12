@@ -1,18 +1,18 @@
 /**
- * Web Audio Booster (100%–300% gain), Night-Mode Dynamics Compressor, and Mono Downmix.
- * Strictly lazy: zero AudioContext created when all effects are off!
+ * Web Audio Volume & Booster (0%–300% gain), Night-Mode Dynamics Compressor, and Mono Downmix.
+ * Strictly lazy: zero AudioContext created when all effects are at neutral defaults (100%, no night/mono).
  * Tracks connected `<video>` nodes via `WeakMap<HTMLVideoElement, AudioChain>` to prevent double-attach.
  */
 
 import { clamp, findPrimaryVideo } from './utils';
 
 export interface AudioEnhancerConfig {
-  gainPercent: number; // 100..300 (100 = normal)
+  gainPercent: number; // 0..300 (100 = normal passthrough)
   nightMode: boolean; // DynamicsCompressorNode loud-sound normalizer
   mono: boolean; // Downmix stereo -> mono
 }
 
-export const MIN_GAIN_PERCENT = 100;
+export const MIN_GAIN_PERCENT = 0;
 export const MAX_GAIN_PERCENT = 300;
 
 export const NIGHT_MODE_COMPRESSOR_PARAMS = {
@@ -24,14 +24,14 @@ export const NIGHT_MODE_COMPRESSOR_PARAMS = {
 } as const;
 
 /**
- * Clamp volume boost percentage into [100, 300].
+ * Clamp volume percentage into [0, 300].
  */
 export function clampGainPercent(percent: number): number {
   return Math.round(clamp(percent, MIN_GAIN_PERCENT, MAX_GAIN_PERCENT));
 }
 
 /**
- * Convert percentage (100..300) into linear GainNode multiplier (1.0..3.0).
+ * Convert percentage (0..300) into linear GainNode multiplier (0.0..3.0).
  */
 export function percentToGain(percent: number): number {
   return clampGainPercent(percent) / 100;
@@ -62,13 +62,28 @@ export class AudioEnhancerController {
   private config: AudioEnhancerConfig;
   private video: HTMLVideoElement | null = null;
   private listening = false;
+  private videoObserver: MutationObserver | null = null;
+  private gestureHooked = false;
 
-  private readonly onPlay = (): void => {
+  private readonly onVideoEvent = (): void => {
     this.applyToCurrentVideo();
   };
 
   private readonly onNavigate = (): void => {
     this.attachVideoListener();
+    this.applyToCurrentVideo();
+    this.syncVideoObserver();
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && !document.hidden) {
+      this.attachVideoListener();
+      this.applyToCurrentVideo();
+    }
+  };
+
+  private readonly onUserGesture = (): void => {
+    this.unhookUserGesture();
     this.applyToCurrentVideo();
   };
 
@@ -80,19 +95,65 @@ export class AudioEnhancerController {
     };
   }
 
+  private hookUserGesture(): void {
+    if (this.gestureHooked || typeof window === 'undefined') return;
+    window.addEventListener('pointerdown', this.onUserGesture, { passive: true, once: true });
+    window.addEventListener('keydown', this.onUserGesture, { passive: true, once: true });
+    this.gestureHooked = true;
+  }
+
+  private unhookUserGesture(): void {
+    if (!this.gestureHooked || typeof window === 'undefined') return;
+    window.removeEventListener('pointerdown', this.onUserGesture);
+    window.removeEventListener('keydown', this.onUserGesture);
+    this.gestureHooked = false;
+  }
+
+  private stopVideoObserver(): void {
+    if (this.videoObserver) {
+      this.videoObserver.disconnect();
+      this.videoObserver = null;
+    }
+  }
+
+  private syncVideoObserver(): void {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const needed = isAudioEffectActive(this.config) && (!this.video || !this.video.isConnected);
+    if (needed && !this.videoObserver && document.documentElement) {
+      this.videoObserver = new MutationObserver(() => {
+        const found = findPrimaryVideo();
+        if (found) {
+          this.stopVideoObserver();
+          this.attachVideoListener();
+          this.applyToCurrentVideo(found);
+        }
+      });
+      this.videoObserver.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!needed) {
+      this.stopVideoObserver();
+    }
+  }
+
   private syncListeners(): void {
     if (typeof window === 'undefined') return;
     const needed = isAudioEffectActive(this.config);
     if (needed && !this.listening) {
       window.addEventListener('yt-navigate-finish', this.onNavigate);
+      window.addEventListener('yt-page-data-updated', this.onNavigate);
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = true;
       this.attachVideoListener();
+      this.syncVideoObserver();
     } else if (!needed && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      window.removeEventListener('yt-page-data-updated', this.onNavigate);
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = false;
-      if (this.video) {
-        this.video.removeEventListener('play', this.onPlay);
-      }
+      this.stopVideoObserver();
+      this.unhookUserGesture();
+      this.detachVideoListeners();
+    } else if (needed) {
+      this.syncVideoObserver();
     }
   }
 
@@ -134,6 +195,7 @@ export class AudioEnhancerController {
 
     // Handle Firefox AudioContext suspended state cleanly
     if (chain.ctx.state === 'suspended') {
+      this.hookUserGesture();
       void chain.ctx.resume().catch(() => {
         // Will resume on next user gesture / play event
       });
@@ -161,12 +223,19 @@ export class AudioEnhancerController {
       }
     }
 
-    // Smooth gain adjustment (add gentle 1.15x makeup when night mode compresses loud peaks at 100%)
+    // Enforce target gain reliably (cancel overlapping ramps; set direct value when ctx is suspended)
     const baseGain = percentToGain(this.config.gainPercent);
     const effectiveGain = this.config.nightMode && baseGain === 1 ? 1.15 : baseGain;
     const now = chain.ctx.currentTime;
     try {
-      chain.gainNode.gain.setTargetAtTime(effectiveGain, now, 0.02);
+      if (typeof chain.gainNode.gain.cancelScheduledValues === 'function') {
+        chain.gainNode.gain.cancelScheduledValues(now);
+      }
+      if (chain.ctx.state === 'running' && typeof chain.gainNode.gain.setTargetAtTime === 'function') {
+        chain.gainNode.gain.setTargetAtTime(effectiveGain, now, 0.015);
+      } else {
+        chain.gainNode.gain.value = effectiveGain;
+      }
     } catch {
       chain.gainNode.gain.value = effectiveGain;
     }
@@ -215,6 +284,11 @@ export class AudioEnhancerController {
         gainNode,
         compressorConnected: false,
       };
+      ctx.addEventListener?.('statechange', () => {
+        if (ctx.state === 'running') {
+          this.applyToCurrentVideo(video);
+        }
+      });
       attachedChains.set(video, chain);
       return chain;
     } catch {
@@ -229,26 +303,42 @@ export class AudioEnhancerController {
     return this.video;
   }
 
+  private detachVideoListeners(): void {
+    if (!this.video) return;
+    this.video.removeEventListener('play', this.onVideoEvent);
+    this.video.removeEventListener('playing', this.onVideoEvent);
+    this.video.removeEventListener('loadedmetadata', this.onVideoEvent);
+    this.video.removeEventListener('canplay', this.onVideoEvent);
+    this.video.removeEventListener('volumechange', this.onVideoEvent);
+  }
+
   private attachVideoListener(): void {
     const found = findPrimaryVideo();
     if (found === this.video) return;
 
-    if (this.video) {
-      this.video.removeEventListener('play', this.onPlay);
-    }
+    this.detachVideoListeners();
     this.video = found;
     if (this.video) {
-      this.video.addEventListener('play', this.onPlay);
+      this.video.addEventListener('play', this.onVideoEvent);
+      this.video.addEventListener('playing', this.onVideoEvent);
+      this.video.addEventListener('loadedmetadata', this.onVideoEvent);
+      this.video.addEventListener('canplay', this.onVideoEvent);
+      this.video.addEventListener('volumechange', this.onVideoEvent);
+      this.stopVideoObserver();
     }
   }
 
   public destroy(): void {
     if (typeof window !== 'undefined' && this.listening) {
       window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      window.removeEventListener('yt-page-data-updated', this.onNavigate);
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = false;
     }
+    this.stopVideoObserver();
+    this.unhookUserGesture();
     if (this.video) {
-      this.video.removeEventListener('play', this.onPlay);
+      this.detachVideoListeners();
       // Reset to transparent passthrough if a chain was created
       const existing = attachedChains.get(this.video);
       if (existing) {

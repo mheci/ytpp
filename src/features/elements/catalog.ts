@@ -27,7 +27,7 @@ export const ELEMENT_CATEGORIES: readonly ElementCategoryMeta[] = [
   },
   {
     id: 'watch_info',
-    label: 'Watch Page — Below Player',
+    label: 'Watch Page - Below Player',
     description: 'Title, channel row, action buttons, description box, merch shelves, and context panels.',
   },
   {
@@ -37,7 +37,7 @@ export const ELEMENT_CATEGORIES: readonly ElementCategoryMeta[] = [
   },
   {
     id: 'watch_sidebar',
-    label: 'Watch Page — Right Sidebar',
+    label: 'Watch Page - Right Sidebar',
     description: 'Secondary column, Up Next recommendations, live chat, playlists, mixes, and promos.',
   },
   {
@@ -69,7 +69,7 @@ export const ELEMENT_CATEGORIES: readonly ElementCategoryMeta[] = [
 
 export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   // =========================================================================
-  // 1. HEADER (Top Navigation & Masthead) — 13 rules
+  // 1. HEADER (Top Navigation & Masthead) - 13 rules
   // =========================================================================
   {
     id: 'header_masthead',
@@ -263,7 +263,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 2. SIDEBAR (Left Guide & Mini Guide) — 17 rules
+  // 2. SIDEBAR (Left Guide & Mini Guide) - 17 rules
   // =========================================================================
   {
     id: 'sidebar_full_guide',
@@ -499,7 +499,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 3. HOME (Home & Feeds) — 24 rules
+  // 3. HOME (Home & Feeds) - 24 rules
   // =========================================================================
   {
     id: 'home_entire_feed',
@@ -923,7 +923,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 4. PLAYER (Video Player Chrome) — 25 rules
+  // 4. PLAYER (Video Player Chrome) - 25 rules
   // =========================================================================
   {
     id: 'player_ambient_mode',
@@ -1236,7 +1236,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 5. WATCH_INFO (Watch Page — Below Player) — 20 rules
+  // 5. WATCH_INFO (Watch Page - Below Player) - 20 rules
   // =========================================================================
   {
     id: 'watch_info_title',
@@ -1552,7 +1552,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 6. COMMENTS (Comments Section) — 12 rules
+  // 6. COMMENTS (Comments Section) - 12 rules
   // =========================================================================
   {
     id: 'comments_entire_section',
@@ -1702,7 +1702,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 7. WATCH_SIDEBAR (Watch Page — Right Sidebar) — 12 rules
+  // 7. WATCH_SIDEBAR (Watch Page - Right Sidebar) - 12 rules
   // =========================================================================
   {
     id: 'watch_sidebar_entire',
@@ -1875,7 +1875,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 8. SHORTS (Shorts Experience) — 9 rules
+  // 8. SHORTS (Shorts Experience) - 9 rules
   // =========================================================================
   {
     id: 'shorts_nav_tabs',
@@ -2008,7 +2008,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 9. SEARCH (Search Results Page) — 12 rules
+  // 9. SEARCH (Search Results Page) - 12 rules
   // =========================================================================
   {
     id: 'search_filters_bar',
@@ -2178,7 +2178,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 10. CHANNEL (Channel Pages) — 12 rules
+  // 10. CHANNEL (Channel Pages) - 12 rules
   // =========================================================================
   {
     id: 'channel_banner_art',
@@ -2340,7 +2340,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 11. SUBSCRIPTIONS (Subscriptions & Library) — 5 rules
+  // 11. SUBSCRIPTIONS (Subscriptions & Library) - 5 rules
   // =========================================================================
   {
     id: 'subscriptions_shorts',
@@ -2414,7 +2414,7 @@ export const ELEMENT_CATALOG: readonly ElementRuleDefinition[] = [
   },
 
   // =========================================================================
-  // 12. POPUPS (Popups, Nudges & Upsells) — 7 rules
+  // 12. POPUPS (Popups, Nudges & Upsells) - 7 rules
   // =========================================================================
   {
     id: 'popups_premium_upsells',

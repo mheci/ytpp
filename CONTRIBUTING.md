@@ -1,4 +1,4 @@
-# Contributing to YTPP — Prism for YouTube
+# Contributing to YTPP - Prism for YouTube
 
 Contributions, bug reports, new YouTube element rules, and pull requests are warmly welcome!
 

@@ -1,13 +1,7 @@
+import { clearChildren, createEl, createStyleSheetElement, createSvgIcon } from '@shared/dom';
+import { formatTimestamp, parseTimestamp } from '@shared/youtube';
 import { validateSubmissionInput } from './api';
 import { CATEGORY_LIST, getCategoryMetadata } from './categories';
-import {
-  clearChildren,
-  createEl,
-  createStyleSheetElement,
-  createSvgIcon,
-  formatTimestamp,
-  parseTimestamp,
-} from './dom-utils';
 import type {
   SponsorActionType,
   SponsorBlockResult,

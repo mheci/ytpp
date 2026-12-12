@@ -1,13 +1,32 @@
 # Changelog
 
-All notable changes to **YTPP — Prism for YouTube** are documented in this file.
+All notable changes to **YTPP - Prism for YouTube** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [2.2.0] - 2026-12-12
+
+### Fixed
+- **Reliable Cross-Tab Volume & Audio Boost (`0%-300%`)**: Extended the popup and dashboard volume sliders to start at `0%` (instead of clamping the slider floor at `100%`), serialized `UI_SET_AUDIO` updates in `src/background/index.ts`, broadcast updated audio settings across all open YouTube tabs, and hardened `AudioEnhancerController` against YouTube playback/SPA/AudioContext resets.
+
+### Changed
+- **Architecture Deepening**:
+  - Unified the Shadow DOM overlay and theme host in `src/shared/dom.ts` and removed duplicate `src/features/sponsorblock/dom-utils.ts`.
+  - Collapsed the cross-world MAIN/ISOLATED bridge, kill-switch, and pre-boot channel into `src/shared/bridge.ts` (fixing `early.ts` `disableAutoplay` drift).
+  - Unified `resolveEffectiveSettings()`, `areAllFeaturesOff()`, and injectable `StorageAdapter`/`SettingsStore` in `src/shared/storage.ts`.
+  - Consolidated YouTube SPA lifecycle (`createYouTubeLifecycleHub()`) and metadata extractors in `src/shared/youtube.ts`.
+  - Added injectable `MessageTransport` and built-in IPC timeouts in `src/shared/messages.ts`, and extracted feature-owned background handlers for Elements and Feed Filters.
+
+### Added
+- **Creative AV Lab (`src/features/creative/av-lab.ts`)**: Added AV Lab creative utilities and expanded unit test coverage across shared modules and audio/wiring flows.
+
+### Chore
+- **Typography Cleanup**: Removed all em-dash characters across source, UI, tests, scripts, workflows, and documentation.
 
 ## [2.1.0] - 2026-12-11
 
 ### Changed
-- **Full Brand & Design System Transition — `YTPP — Nothing (YT)`**:
+- **Full Brand & Design System Transition - `YTPP - Nothing (YT)`**:
   - Replaced gradient accents with pure `#000000` OLED black dark mode (`#f4f4f2` chalk light mode), `#111111` `20px`-radius widget surfaces, `999px` capsule buttons/tabs/toggles, wide-tracked uppercase monospace headers, dot-matrix accents, stark `#ffffff`/`#000000` high-contrast active states, and a single signature `#d71921` Nothing Red indicator dot.
   - Regenerated bespoke dot-matrix play-triangle icons (`public/icons/icon.svg` + `icon-{16,32,48,96,128,256}.png`) and OLED hero banner (`assets/brand-banner.svg`).
   - Unified every Shadow DOM in-page overlay (`ResumePrompt`, `SponsorBlock` toast/pills/drawer, `Enhancer` toasts/Command Palette/Bookmarks/A-B Loop/Speed/Wheel HUD, and `ElementPicker`) to match the monochrome **Nothing (YT)** design language while keeping all v2.0.0/v2.0.1 zero-footprint, `pointer-events: none`, and `400×560` Firefox cold-open guarantees intact.
@@ -21,7 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [2.0.0] - 2026-12-11
 
 ### Changed (Breaking / Overhaul)
-- **Strict All-Features-OFF Default (`SETTINGS_SCHEMA_VERSION = 2`)**: Fresh installations start with every single feature module and standalone toggle strictly OFF (`enabled: false` / `'auto'` / `'none'` / `0` / `[]`) while the extension master power switch is ready (`enabled: true`). YouTube renders 100% untouched — zero injected `<style>` tags, zero DOM nodes, zero observers, zero `localStorage` writes, and zero background API calls — until you opt into the specific modules you want.
+- **Strict All-Features-OFF Default (`SETTINGS_SCHEMA_VERSION = 2`)**: Fresh installations start with every single feature module and standalone toggle strictly OFF (`enabled: false` / `'auto'` / `'none'` / `0` / `[]`) while the extension master power switch is ready (`enabled: true`). YouTube renders 100% untouched - zero injected `<style>` tags, zero DOM nodes, zero observers, zero `localStorage` writes, and zero background API calls - until you opt into the specific modules you want.
 - **Complete "Obsidian Precision" UI Redesign (`src/ui/`)**:
   - Disciplined dark (`#0b0c10` / `#13151c`) and light (`#f5f6f8` / `#ffffff`) design system with a single consistent crimson accent (`#ff2d46`) for all active toggles/tabs/CTAs, emerald strictly for live status/saved metrics, and amber strictly for warnings.
   - Eliminated Popup dead space and awkward scrollbar overflow (`400px` precision flex layout, uniform 3×2 action grid, single clean telemetry strip with zero duplicate HDR labels, and subtle "All features are OFF by default" onboarding callout).
@@ -55,7 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.1.0] - 2026-12-11
 
 ### Added
-- **Brand Identity — YTPP — Prism for YouTube**: Bespoke obsidian-and-prism SVG/PNG icon set (`16`–`256` px), studio hero banner (`assets/brand-banner.svg`), pure-SVG `BrandMark` component, and prism gradient accents across Popup & Dashboard.
+- **Brand Identity - YTPP - Prism for YouTube**: Bespoke obsidian-and-prism SVG/PNG icon set (`16`–`256` px), studio hero banner (`assets/brand-banner.svg`), pure-SVG `BrandMark` component, and prism gradient accents across Popup & Dashboard.
 - **Playback Quality Lock (`world: "MAIN"` + ISOLATED controller)**:
   - Lock target playback quality (`8K` / `4K` / `1440p` / `1080p` / `720p` / `480p` / `360p` / `240p` / `144p` / `Auto`) with `nearest-lower` or `nearest-higher` fallback strategies.
   - Anti-downgrade ABR re-locking, manual YouTube gear-menu override respect, paygated-only stream filtering, and per-channel quality overrides.

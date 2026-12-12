@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createMemoryMessageTransport,
+  createMessageClient,
   errorResponse,
   isYTPPMessage,
   okResponse,
@@ -69,5 +71,35 @@ describe('shared/messages', () => {
     const tabOk = await sendTabMessage(42, { type: 'TAB_PAUSE_VIDEO' });
     expect(tabOk).toEqual({ ok: true, data: { ok: true } });
     expect(sendTabMock).toHaveBeenCalledWith(42, { type: 'TAB_PAUSE_VIDEO' });
+  });
+
+  it('supports injectable in-memory message transport and timeoutMs option', async () => {
+    const client = createMessageClient(
+      createMemoryMessageTransport({
+        onRuntime: (msg) => {
+          if (msg.type === 'UI_OPEN_OPTIONS') return okResponse({ ok: true });
+          return new Promise(() => {}); // intentionally hangs for timeout test
+        },
+        onTab: (_tabId, msg) => {
+          if (msg.type === 'TAB_PAUSE_VIDEO') return okResponse({ ok: true });
+          return errorResponse('unsupported');
+        },
+      }),
+    );
+
+    expect(await client.sendMessage({ type: 'UI_OPEN_OPTIONS' })).toEqual({
+      ok: true,
+      data: { ok: true },
+    });
+    expect(await client.sendTabMessage(7, { type: 'TAB_PAUSE_VIDEO' })).toEqual({
+      ok: true,
+      data: { ok: true },
+    });
+
+    const timedOut = await client.sendMessage({ type: 'SETTINGS_GET' }, { timeoutMs: 25 });
+    expect(timedOut.ok).toBe(false);
+    if (!timedOut.ok) {
+      expect(timedOut.error).toContain('timed out');
+    }
   });
 });

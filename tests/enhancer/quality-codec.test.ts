@@ -249,6 +249,7 @@ describe('Quality selection ladder, paygated filter, fallback strategy & channel
         blockAutoDubbed: true,
         showGuardToast: true,
       },
+      disableAutoplay: false,
       resolvedTargetQuality: 'hd2160',
     };
     expect(parseBridgeConfig(serializeBridgeConfig(cfg))).toEqual(cfg);

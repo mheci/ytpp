@@ -99,7 +99,13 @@ export type YTPPMessage =
   | { type: 'UI_CAPTURE_SCREENSHOT' }
   | { type: 'UI_OPEN_SPONSOR_SUBMIT' }
   | { type: 'UI_SET_SPEED'; speed: number }
-  | { type: 'UI_SET_AUDIO'; boostPercent?: number; nightMode?: boolean; monoDownmix?: boolean }
+  | {
+      type: 'UI_SET_AUDIO';
+      boostPercent?: number;
+      nightMode?: boolean;
+      monoDownmix?: boolean;
+      fromBroadcast?: boolean;
+    }
   | {
       type: 'UI_SET_QUALITY';
       targetQuality: VideoQualityLevel;
@@ -197,43 +203,156 @@ export function isYTPPMessage(value: unknown): value is YTPPMessage {
   );
 }
 
-export async function sendMessage<M extends YTPPMessage>(
-  msg: M,
-): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
-  const api = getBrowser();
-  if (!api?.runtime?.sendMessage) {
-    return errorResponse('Extension runtime messaging is unavailable');
-  }
-  try {
-    const res = (await api.runtime.sendMessage(msg)) as
-      | YTPPResponse<YTPPMessageResponseMap[M['type']]>
-      | undefined;
-    if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
-      return errorResponse(`Invalid response for ${msg.type}`);
-    }
-    return res;
-  } catch (err) {
-    return errorResponse(err);
-  }
+export interface MessageSendOptions {
+  timeoutMs?: number;
 }
 
-export async function sendTabMessage<M extends YTPPMessage>(
+export interface MessageTransport {
+  sendRuntime(msg: YTPPMessage): Promise<unknown>;
+  sendTab(tabId: number, msg: YTPPMessage): Promise<unknown>;
+}
+
+export interface MessageClient {
+  sendMessage<M extends YTPPMessage>(
+    msg: M,
+    options?: MessageSendOptions,
+  ): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>>;
+  sendTabMessage<M extends YTPPMessage>(
+    tabId: number,
+    msg: M,
+    options?: MessageSendOptions,
+  ): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>>;
+}
+
+function raceWithTimeout<T>(
+  promise: Promise<YTPPResponse<T>>,
+  timeoutMs: number | undefined,
+  label: string,
+): Promise<YTPPResponse<T>> {
+  if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return promise;
+  }
+  return new Promise<YTPPResponse<T>>((resolve) => {
+    let settled = false;
+    const timer = globalThis.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(errorResponse(`${label} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    promise.then(
+      (res) => {
+        if (settled) return;
+        settled = true;
+        globalThis.clearTimeout(timer);
+        resolve(res);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        globalThis.clearTimeout(timer);
+        resolve(errorResponse(err));
+      },
+    );
+  });
+}
+
+export function createBrowserMessageTransport(): MessageTransport {
+  return {
+    async sendRuntime(msg) {
+      const api = getBrowser();
+      if (!api?.runtime?.sendMessage) {
+        throw new Error('Extension runtime messaging is unavailable');
+      }
+      return api.runtime.sendMessage(msg);
+    },
+    async sendTab(tabId, msg) {
+      const api = getBrowser();
+      if (!api?.tabs?.sendMessage) {
+        throw new Error('Extension tab messaging is unavailable');
+      }
+      return api.tabs.sendMessage(tabId, msg);
+    },
+  };
+}
+
+export function createMemoryMessageTransport(handlers: {
+  onRuntime?: (msg: YTPPMessage) => unknown | Promise<unknown>;
+  onTab?: (tabId: number, msg: YTPPMessage) => unknown | Promise<unknown>;
+}): MessageTransport {
+  return {
+    async sendRuntime(msg) {
+      if (!handlers.onRuntime) {
+        throw new Error(`No runtime handler registered for ${msg.type}`);
+      }
+      return handlers.onRuntime(msg);
+    },
+    async sendTab(tabId, msg) {
+      if (!handlers.onTab) {
+        throw new Error(`No tab handler registered for ${msg.type}`);
+      }
+      return handlers.onTab(tabId, msg);
+    },
+  };
+}
+
+export function createMessageClient(transport: MessageTransport): MessageClient {
+  return {
+    sendMessage<M extends YTPPMessage>(
+      msg: M,
+      options?: MessageSendOptions,
+    ): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
+      const work = (async (): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> => {
+        try {
+          const res = (await transport.sendRuntime(msg)) as
+            | YTPPResponse<YTPPMessageResponseMap[M['type']]>
+            | undefined;
+          if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
+            return errorResponse(`Invalid response for ${msg.type}`);
+          }
+          return res;
+        } catch (err) {
+          return errorResponse(err);
+        }
+      })();
+      return raceWithTimeout(work, options?.timeoutMs, `Message ${msg.type}`);
+    },
+    sendTabMessage<M extends YTPPMessage>(
+      tabId: number,
+      msg: M,
+      options?: MessageSendOptions,
+    ): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
+      const work = (async (): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> => {
+        try {
+          const res = (await transport.sendTab(tabId, msg)) as
+            | YTPPResponse<YTPPMessageResponseMap[M['type']]>
+            | undefined;
+          if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
+            return errorResponse(`Invalid tab response for ${msg.type}`);
+          }
+          return res;
+        } catch (err) {
+          return errorResponse(err);
+        }
+      })();
+      return raceWithTimeout(work, options?.timeoutMs, `Tab message ${msg.type}`);
+    },
+  };
+}
+
+const defaultMessageClient = createMessageClient(createBrowserMessageTransport());
+
+export function sendMessage<M extends YTPPMessage>(
+  msg: M,
+  options?: MessageSendOptions,
+): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
+  return defaultMessageClient.sendMessage(msg, options);
+}
+
+export function sendTabMessage<M extends YTPPMessage>(
   tabId: number,
   msg: M,
+  options?: MessageSendOptions,
 ): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
-  const api = getBrowser();
-  if (!api?.tabs?.sendMessage) {
-    return errorResponse('Extension tab messaging is unavailable');
-  }
-  try {
-    const res = (await api.tabs.sendMessage(tabId, msg)) as
-      | YTPPResponse<YTPPMessageResponseMap[M['type']]>
-      | undefined;
-    if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
-      return errorResponse(`Invalid tab response for ${msg.type}`);
-    }
-    return res;
-  } catch (err) {
-    return errorResponse(err);
-  }
+  return defaultMessageClient.sendTabMessage(tabId, msg, options);
 }

@@ -1,10 +1,6 @@
+import { createEl, createStyleSheetElement, createSvgIcon } from '@shared/dom';
+import { formatTimestamp } from '@shared/youtube';
 import { getCategoryColor, getCategoryMetadata } from './categories';
-import {
-  createEl,
-  createStyleSheetElement,
-  createSvgIcon,
-  formatTimestamp,
-} from './dom-utils';
 import type {
   FullVideoLabel,
   SegmentVoteType,
@@ -236,7 +232,7 @@ export class SponsorBlockOverlay {
   constructor(options: SponsorBlockOverlayOptions = {}) {
     this.doc = options.doc ?? document;
     this.callbacks = options.callbacks ?? {};
-    this.noticeDurationMs = Math.max(1000, options.noticeDurationMs ?? 6000);
+    this.noticeDurationMs = Math.max(1000, options.noticeDurationMs ?? 4000);
   }
 
   mount(playerContainer: HTMLElement): void {

@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  areAllFeaturesOff,
+  createMemoryStorageAdapter,
+  createSettingsStore,
   deepMergeSettings,
   loadCompiledCss,
   loadSettings,
   loadSponsorBlockStats,
   onSettingsChanged,
   resetSettings,
+  resolveEffectiveSettings,
   saveCompiledCss,
   saveSettings,
   saveSponsorBlockStats,
@@ -419,5 +423,35 @@ describe('shared/storage', () => {
     expect(stats.segmentsSkipped).toBe(12);
     expect(stats.timeSavedSec).toBe(340);
     expect(stats.byCategory.sponsor).toBe(10);
+  });
+
+  it('projects zero-footprint effective settings, detects all-off state, and supports in-memory storage adapter', async () => {
+    const defaults = createDefaultSettings();
+    expect(areAllFeaturesOff(defaults)).toBe(true);
+
+    const activeAudio = deepMergeSettings({ enhancer: { audio: { boostPercent: 150 } } });
+    expect(areAllFeaturesOff(activeAudio)).toBe(false);
+
+    const masterOff = deepMergeSettings({
+      enabled: false,
+      history: { enabled: true },
+      sponsorBlock: { enabled: true },
+      enhancer: { audio: { boostPercent: 200 }, speed: { enabled: true } },
+    });
+    const effective = resolveEffectiveSettings(masterOff);
+    expect(effective.enabled).toBe(false);
+    expect(effective.history.enabled).toBe(false);
+    expect(effective.sponsorBlock.enabled).toBe(false);
+    expect(effective.enhancer.speed.enabled).toBe(false);
+    expect(effective.enhancer.audio.boostPercent).toBe(100);
+
+    const store = createSettingsStore(createMemoryStorageAdapter());
+    const observed = vi.fn();
+    const unsub = store.subscribe(observed);
+    const updated = await store.update({ uiTheme: 'dark', history: { enabled: true } });
+    expect(updated.uiTheme).toBe('dark');
+    expect(updated.history.enabled).toBe(true);
+    expect(observed).toHaveBeenCalledTimes(1);
+    unsub();
   });
 });

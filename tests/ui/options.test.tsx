@@ -19,7 +19,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('OptionsApp Dashboard UI (v2.1.0 Nothing YT)', () => {
+describe('OptionsApp Dashboard UI (v2.2.0 Nothing YT)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
 
@@ -117,7 +117,7 @@ describe('OptionsApp Dashboard UI (v2.1.0 Nothing YT)', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '2.1.0' }),
+        getManifest: () => ({ version: '2.2.0' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           switch (msg.type) {
             case 'SETTINGS_GET':
@@ -413,11 +413,11 @@ describe('OptionsApp Dashboard UI (v2.1.0 Nothing YT)', () => {
     expect(h264Switch?.disabled).toBe(true);
     expect(container.textContent).toContain('Safety Guard Active');
 
-    // Verify Backup & Privacy v2.1.0 Nothing (YT) + Turn Off All Features button
+    // Verify Backup & Privacy v2.2.0 Nothing (YT) + Turn Off All Features button
     clickNav('Backup & Privacy');
     await flushUi();
-    expect(container.textContent).toContain('YTPP — Nothing (YT)');
-    expect(container.textContent).toContain('v2.1.0');
+    expect(container.textContent).toContain('YTPP - Nothing (YT)');
+    expect(container.textContent).toContain('v2.2.0');
     expect(container.querySelector('a[href="https://github.com/mheci/ytpp"]')).toBeTruthy();
     expect(container.textContent).toContain('Turn Off All Features');
 

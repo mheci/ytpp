@@ -646,16 +646,16 @@ export function EnhancerView({
 
           <div class="ytpp-field" style={{ marginBottom: '12px' }}>
             <label class="ytpp-field-label" htmlFor="ytpp-enh-boost">
-              <span>Default Volume Boost</span>
+              <span>Global Volume &amp; Boost (All YouTube Tabs)</span>
               <span class="ytpp-mono">{enh.audio.boostPercent}%</span>
             </label>
             <input
               id="ytpp-enh-boost"
               type="range"
               class="ytpp-range"
-              min={100}
+              min={0}
               max={300}
-              step={10}
+              step={5}
               value={enh.audio.boostPercent}
               onInput={(e) =>
                 void onUpdateSettings({
@@ -665,7 +665,9 @@ export function EnhancerView({
                 })
               }
             />
-            <span class="ytpp-field-hint">100% bypasses Web Audio graph for zero overhead.</span>
+            <span class="ytpp-field-hint">
+              0%–300% enforced across all open YouTube tabs. 100% bypasses Web Audio graph when Night Mode &amp; Mono are off.
+            </span>
           </div>
 
           <ToggleSwitch

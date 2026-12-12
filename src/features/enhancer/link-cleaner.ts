@@ -135,8 +135,10 @@ export function cleanYouTubeUrl(
 export class LinkCleanerController {
   private config: LinkCleanerConfig;
   private observer: MutationObserver | null = null;
-  private rafId: number | null = null;
+  private scheduledId: number | null = null;
+  private usedIdleCallback = false;
   private listening = false;
+  private cleanedAnchors = new WeakSet<HTMLAnchorElement>();
 
   private readonly onClick = (event: MouseEvent): void => {
     if (!this.config.enabled) return;
@@ -221,6 +223,7 @@ export class LinkCleanerController {
   private cleanAnchor(anchor: HTMLAnchorElement): void {
     const rawHref = anchor.getAttribute('href');
     if (!rawHref) return;
+    if (this.cleanedAnchors.has(anchor) && anchor.dataset.ytppCleanHref === rawHref) return;
 
     const absoluteHref = anchor.href || rawHref;
     const cleaned = cleanYouTubeUrl(absoluteHref, {
@@ -229,6 +232,7 @@ export class LinkCleanerController {
     });
     if (cleaned && cleaned !== absoluteHref) {
       anchor.href = cleaned;
+      anchor.dataset.ytppCleanHref = anchor.getAttribute('href') ?? cleaned;
       // Preserve safety attributes on external unwrapped links
       if (anchor.target === '_blank') {
         const rel = anchor.getAttribute('rel') ?? '';
@@ -237,6 +241,7 @@ export class LinkCleanerController {
         }
       }
     }
+    this.cleanedAnchors.add(anchor);
   }
 
   private ensureObserver(): void {
@@ -257,19 +262,30 @@ export class LinkCleanerController {
       this.observer.disconnect();
       this.observer = null;
     }
-    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+    if (this.scheduledId !== null) {
+      if (this.usedIdleCallback && typeof cancelIdleCallback === 'function') {
+        cancelIdleCallback(this.scheduledId);
+      } else {
+        window.clearTimeout(this.scheduledId);
+      }
+      this.scheduledId = null;
     }
   }
 
   private scheduleScan(): void {
-    if (this.rafId !== null) return;
-    if (typeof requestAnimationFrame === 'function') {
-      this.rafId = requestAnimationFrame(() => {
-        this.rafId = null;
-        this.scan();
-      });
+    if (this.scheduledId !== null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const run = (): void => {
+      this.scheduledId = null;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.scan();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      this.usedIdleCallback = true;
+      this.scheduledId = requestIdleCallback(run, { timeout: 300 });
+    } else if (typeof window !== 'undefined') {
+      this.usedIdleCallback = false;
+      this.scheduledId = window.setTimeout(run, 50);
     } else {
       this.scan();
     }

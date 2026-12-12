@@ -86,7 +86,7 @@ const HUD_CSS = `
   transform: translateX(-50%);
   z-index: 2147483645;
   pointer-events: none !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: Roboto, "YouTube Sans", Arial, sans-serif;
 }
 :host([data-in-player="true"]) {
   position: absolute;
@@ -99,16 +99,15 @@ const HUD_CSS = `
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  border-radius: 999px;
-  background: #000000;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  border-radius: 18px;
+  background: rgba(15, 15, 15, 0.92);
+  color: #f1f1f1;
+  font-size: 12.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  border: 1px solid #262626;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
   pointer-events: none !important;
 }
 `;

@@ -15,6 +15,7 @@ import {
   YTPP_AMBIENT_STYLE_ID,
   YTPP_GUARD_EVENT,
   YT_AMBIENT_GUARD_CSS,
+  applyYtAutonavStorageGuard,
   applyYtPlayerStorageGuards,
   extractTrackMetadata,
   hasAnyPlaybackGuardEnabled,
@@ -69,6 +70,8 @@ export interface YouTubeMoviePlayerLike extends HTMLElement {
   getAvailableAudioTracks?: () => unknown[];
   setAudioTrack?: (track: unknown) => void;
   setAudioTrackById?: (trackId: string) => void;
+  setAutonav?: (enabled: boolean) => void;
+  setAutonavState?: (state: number) => void;
   addEventListener: HTMLElement['addEventListener'];
   removeEventListener: HTMLElement['removeEventListener'];
 }
@@ -178,10 +181,16 @@ export function initMainWorldQualityCodecBridge(options?: {
   const getQualityConfig = (): QualityLockSettings => config?.quality ?? DEFAULT_QUALITY_SETTINGS;
   const getGuardsConfig = (): PlaybackGuardsSettings =>
     config?.playbackGuards ?? DEFAULT_PLAYBACK_GUARDS_LOCAL;
+  const isDisableAutoplayEnabled = (): boolean => Boolean(config?.disableAutoplay);
 
   const isAnyMainFeatureActive = (): boolean => {
     if (!config) return false;
-    return hasAnyBridgeFeatureEnabled(config.quality, config.codec, getGuardsConfig());
+    return hasAnyBridgeFeatureEnabled(
+      config.quality,
+      config.codec,
+      getGuardsConfig(),
+      isDisableAutoplayEnabled(),
+    );
   };
 
   // -------------------------------------------------------------------------
@@ -204,10 +213,12 @@ export function initMainWorldQualityCodecBridge(options?: {
 
   const applyPreBootGuards = (): void => {
     const guards = getGuardsConfig();
-    if (hasAnyPlaybackGuardEnabled(guards)) {
+    const disableAutoplay = isDisableAutoplayEnabled();
+    if (hasAnyPlaybackGuardEnabled(guards) || disableAutoplay) {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
           applyYtPlayerStorageGuards(window.localStorage, guards);
+          applyYtAutonavStorageGuard(window.localStorage, disableAutoplay);
         }
       } catch {
         // ignore localStorage access failures
@@ -445,17 +456,37 @@ export function initMainWorldQualityCodecBridge(options?: {
    * Enforce Stable Volume, Ambient Mode, Voice Boost, and Auto-Dubbed audio guards on `#movie_player`.
    * Returns `true` if audio tracks were already available/checked (no further polling needed).
    */
+  const enforceAutoplayGuard = (player: YouTubeMoviePlayerLike | null): void => {
+    if (!isDisableAutoplayEnabled() || !player) return;
+    try {
+      player.setAutonav?.(false);
+    } catch {
+      // ignore
+    }
+    try {
+      // YouTube autonav state: 1 = OFF, 2 = ON
+      player.setAutonavState?.(1);
+    } catch {
+      // ignore
+    }
+  };
+
   const enforceGuardsInternal = (): boolean => {
     const guards = getGuardsConfig();
+    const disableAutoplay = isDisableAutoplayEnabled();
     syncAmbientGuardStyle(guards.disableAmbientMode);
     syncAmbientFlexyObserver(guards.disableAmbientMode);
 
-    if (!hasAnyPlaybackGuardEnabled(guards)) {
-      unwrapPlayerGuardMethods(findMoviePlayer());
-      return true;
+    const player = findMoviePlayer();
+    if (disableAutoplay) {
+      enforceAutoplayGuard(player);
     }
 
-    const player = findMoviePlayer();
+    if (!hasAnyPlaybackGuardEnabled(guards)) {
+      unwrapPlayerGuardMethods(player);
+      return Boolean(player) || !disableAutoplay;
+    }
+
     if (!player) return false;
 
     wrapPlayerGuardMethods(player);
@@ -936,7 +967,7 @@ export function initMainWorldQualityCodecBridge(options?: {
     if (validated.quality.enabled) {
       scheduleQualityLock(true);
     }
-    if (hasAnyPlaybackGuardEnabled(validated.playbackGuards)) {
+    if (hasAnyPlaybackGuardEnabled(validated.playbackGuards) || isDisableAutoplayEnabled()) {
       scheduleGuardEnforcement(true);
     } else {
       clearGuardRetryTimer();
@@ -963,7 +994,7 @@ export function initMainWorldQualityCodecBridge(options?: {
     if (getQualityConfig().enabled) {
       scheduleQualityLock(true);
     }
-    if (hasAnyPlaybackGuardEnabled(getGuardsConfig())) {
+    if (hasAnyPlaybackGuardEnabled(getGuardsConfig()) || isDisableAutoplayEnabled()) {
       scheduleGuardEnforcement(true);
     }
   };

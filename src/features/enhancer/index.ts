@@ -6,6 +6,7 @@
  */
 
 import { sendMessage, type YTPPMessage } from '@shared/messages';
+import { cloneValue } from '@shared/storage';
 import type {
   ActiveMediaStreamInfo,
   ActiveVideoState,
@@ -172,6 +173,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     this.wheelControls = new WheelControlsController(
@@ -337,6 +339,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     this.wheelControls.updateConfig({ ...this.settings.wheelControls });
@@ -474,7 +477,9 @@ export class EnhancerSuite {
           nightMode: next.nightMode,
           monoDownmix: next.mono,
         };
-        this.persistAudioSettings(audioPatch);
+        if (!message.fromBroadcast) {
+          this.persistAudioSettings(audioPatch);
+        }
         return { handled: true, data: { ok: true } };
       }
 
@@ -935,6 +940,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     this.persistAudioSettings(patch);
@@ -989,6 +995,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     void sendMessage({
@@ -1094,6 +1101,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     void sendMessage({
@@ -1140,6 +1148,7 @@ export class EnhancerSuite {
       quality: this.settings.quality,
       codec: this.settings.codec,
       playbackGuards: this.settings.playbackGuards,
+      disableAutoplay: this.settings.disableAutoplay,
     });
 
     void sendMessage({
@@ -1178,21 +1187,7 @@ export class EnhancerSuite {
   }
 
   private cloneSettings(s: EnhancerSettings): EnhancerSettings {
-    return {
-      ...s,
-      speed: { ...s.speed, channelSpeeds: { ...s.speed.channelSpeeds } },
-      audio: { ...s.audio },
-      quality: { ...s.quality, channelQualities: { ...s.quality.channelQualities } },
-      codec: { ...s.codec },
-      playbackGuards: { ...s.playbackGuards },
-      ryd: { ...s.ryd },
-      wheelControls: { ...s.wheelControls },
-      linkCleaner: { ...s.linkCleaner },
-      playbackQol: { ...s.playbackQol },
-      declickbait: { ...s.declickbait },
-      screenshot: { ...s.screenshot },
-      playerControls: { ...s.playerControls },
-    };
+    return cloneValue(s);
   }
 
   public destroy(): void {

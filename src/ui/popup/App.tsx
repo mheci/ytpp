@@ -185,7 +185,7 @@ export function PopupApp(): JSX.Element {
           <BrandMark size={24} className="ytpp-popup-logo" />
           <div class="ytpp-popup-title-wrap">
             <span class="ytpp-red-dot" aria-hidden="true" />
-            <h1 class="ytpp-popup-title" title={`YTPP — Nothing (YT) v${getExtensionVersion()}`}>
+            <h1 class="ytpp-popup-title" title={`YTPP - Nothing (YT) v${getExtensionVersion()}`}>
               YTPP ({shortVersion})
             </h1>
           </div>

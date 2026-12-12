@@ -15,7 +15,7 @@ on:
           - unlisted
           - listed
       dry_run:
-        description: 'Dry run (build, lint, and package only — skip AMO signing & release)'
+        description: 'Dry run (build, lint, and package only - skip AMO signing & release)'
         type: boolean
         required: false
         default: false
@@ -123,7 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          TITLE="YTPP — Nothing (YT) ${TAG}"
+          TITLE="YTPP - Nothing (YT) ${TAG}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/artifacts/* --clobber
           else

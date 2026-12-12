@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand-banner.svg" alt="YTPP — Nothing (YT): Zero-Footprint YouTube Control for Firefox MV3" width="100%" />
+  <img src="assets/brand-banner.svg" alt="YTPP - Nothing (YT): Zero-Footprint YouTube Control for Firefox MV3" width="100%" />
 </p>
 
 <p align="center">
@@ -7,7 +7,7 @@
     <img src="https://github.com/mheci/ytpp/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
   </a>
   <a href="https://github.com/mheci/ytpp/releases">
-    <img src="https://img.shields.io/badge/version-2.1.0-d71921?style=flat" alt="Version 2.1.0" />
+    <img src="https://img.shields.io/badge/version-2.2.0-d71921?style=flat" alt="Version 2.2.0" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-111111?style=flat" alt="MIT License" />
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/telemetry-none-111111?style=flat" alt="Zero Telemetry" />
 </p>
 
-**YTPP — Nothing (YT)** is a privacy-first, Firefox-native Manifest V3 WebExtension styled in a stark pure-OLED monochrome + dot-matrix aesthetic that transforms YouTube into a fast, distraction-free, high-signal workspace.
+**YTPP - Nothing (YT)** is a privacy-first, Firefox-native Manifest V3 WebExtension styled in a stark pure-OLED monochrome + dot-matrix aesthetic that transforms YouTube into a fast, distraction-free, high-signal workspace.
 
 > **Zero-Footprint Philosophy**: Every feature module starts **strictly OFF by default** (`0` injected `<style>` tags, `0` DOM mutations, `0` background API calls). Enable only the exact controls you want from the Popup or full-page **Nothing (YT)** Dashboard.
 
@@ -31,7 +31,7 @@
 - **Block Auto-Dubbed Videos (Force Original Audio)**: Automatically detects multilingual AI auto-dubbed audio tracks and switches playback back to the creator's **Original** audio track (while respecting manual track changes in YouTube's gear menu), with live `Original Audio` telemetry and optional toast notifications.
 
 ### 2. Lock-In Playback Quality & Video Codec Control
-- **True `world: "MAIN"` `document_start` Codec Interception**: Wraps `MediaSource.isTypeSupported`, `HTMLMediaElement.prototype.canPlayType`, and `navigator.mediaCapabilities.decodingInfo` before YouTube initializes — enabling reliable **Force H.264**, **Prefer VP9**, **Prefer AV1**, **Block 60fps/HFR**, and **Block HDR** rules without ever blocking audio or bricking playback (built-in 3-codec safety guard).
+- **True `world: "MAIN"` `document_start` Codec Interception**: Wraps `MediaSource.isTypeSupported`, `HTMLMediaElement.prototype.canPlayType`, and `navigator.mediaCapabilities.decodingInfo` before YouTube initializes - enabling reliable **Force H.264**, **Prefer VP9**, **Prefer AV1**, **Block 60fps/HFR**, and **Block HDR** rules without ever blocking audio or bricking playback (built-in 3-codec safety guard).
 - **Strict Playback Quality Lock**: Lock `8K` / `4K` / `1440p` / `1080p` / `720p` / `480p` / `360p` with configurable `nearest-lower` or `nearest-higher` fallback, anti-downgrade ABR protection, manual YouTube gear-menu override respect, paygated-only stream skipping, and per-channel quality overrides.
 - **Live Stream Telemetry**: View active resolution, FPS, video/audio codec (`AV1` / `VP9` / `H.264` • `Opus` / `AAC`), `HDR`, and `Original Audio` badges directly in the Popup.
 
@@ -68,7 +68,7 @@
 ## Security & Privacy Architecture
 
 - **Zero `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `dangerouslySetInnerHTML` / `eval` / `new Function`**: Verified automatically by CI security gate and tests.
-- **Strict MV3 CSP**: `script-src 'self'; object-src 'none';` — 100% self-contained offline UI with zero external fonts or CDNs.
+- **Strict MV3 CSP**: `script-src 'self'; object-src 'none';` - 100% self-contained offline UI with zero external fonts or CDNs.
 - **CSS Injection Protection**: Strict selector sanitizer blocks `{`, `}`, `;`, `@import`, `url(`, `expression(`, `javascript:`, and `</style`.
 - **Minimal Permissions**: `storage`, `tabs`, `alarms`, `unlimitedStorage`, and host permissions strictly scoped to `https://*.youtube.com/*`, `https://sponsor.ajay.app/*`, and `https://returnyoutubedislikeapi.com/*`.
 - **Zero Telemetry**: Declared in `manifest.json` via `data_collection_permissions: { required: ["none"] }`.
@@ -112,7 +112,7 @@ npm run sign:firefox    # Lint + submit & sign on Mozilla AMO
 
 ### Local Signing Setup
 1. Generate your **JWT Issuer** (`WEB_EXT_API_KEY`) and **JWT Secret** (`WEB_EXT_API_SECRET`) at [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/addon/api/key/).
-2. Copy `.env.example` to `.env` (gitignored — never commit `.env`!) and set:
+2. Copy `.env.example` to `.env` (gitignored - never commit `.env`!) and set:
    ```dotenv
    YTPP_GECKO_ID=ytpp-20401696@ytpp.dev
    WEB_EXT_API_KEY=your_jwt_issuer
@@ -127,9 +127,9 @@ npm run sign:firefox    # Lint + submit & sign on Mozilla AMO
 
 ### GitHub Actions Release Pipeline (`.github/workflows/release-amo.yml`)
 Configure two Repository Secrets and one optional Variable in GitHub Settings → Secrets and variables → Actions:
-- Secret `WEB_EXT_API_KEY` — Mozilla AMO JWT Issuer
-- Secret `WEB_EXT_API_SECRET` — Mozilla AMO JWT Secret
-- Variable `YTPP_GECKO_ID` — `ytpp-20401696@ytpp.dev`
+- Secret `WEB_EXT_API_KEY` - Mozilla AMO JWT Issuer
+- Secret `WEB_EXT_API_SECRET` - Mozilla AMO JWT Secret
+- Variable `YTPP_GECKO_ID` - `ytpp-20401696@ytpp.dev`
 
 Trigger a release by pushing a matching semver tag (`git tag v1.1.0 && git push origin v1.1.0`) or via **Actions → Release & Sign Firefox Add-on (AMO) → Run workflow** (`channel: unlisted | listed`, `dry_run: true | false`). The workflow automatically:
 1. Validates tag == `package.json` version, runs `typecheck`, `vitest`, static security gate, and `web-ext lint`.

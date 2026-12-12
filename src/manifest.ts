@@ -54,7 +54,7 @@ export const YTPP_HOMEPAGE_URL = 'https://github.com/mheci/ytpp';
 export const YTPP_UPDATE_URL = 'https://raw.githubusercontent.com/mheci/ytpp/main/updates.json';
 
 export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Manifest {
-  const version = options.version?.trim() || '2.1.0';
+  const version = options.version?.trim() || '2.2.0';
   const geckoId =
     options.geckoId?.trim() ||
     (typeof process !== 'undefined' ? process.env.YTPP_GECKO_ID?.trim() : undefined) ||
@@ -82,7 +82,7 @@ export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Man
 
   return {
     manifest_version: 3,
-    name: 'YTPP — Nothing (YT)',
+    name: 'YTPP - Nothing (YT)',
     short_name: 'YTPP',
     version,
     description:
@@ -96,7 +96,7 @@ export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Man
       '128': 'icons/icon-128.png',
     },
     action: {
-      default_title: 'YTPP — Nothing (YT)',
+      default_title: 'YTPP - Nothing (YT)',
       default_popup: 'popup.html',
       default_icon: {
         '16': 'icons/icon-16.png',

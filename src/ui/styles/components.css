@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YTPP v2.1 — Nothing (YT) UI Primitives (20px Widgets, 999px Capsules)
+   YTPP v2.1 - Nothing (YT) UI Primitives (20px Widgets, 999px Capsules)
    ========================================================================== */
 
 .ytpp-card {
@@ -110,7 +110,7 @@
   height: 26px;
 }
 
-/* Badges — crisp monochrome capsules + Nothing Red */
+/* Badges - crisp monochrome capsules + Nothing Red */
 .ytpp-badge {
   display: inline-flex;
   align-items: center;

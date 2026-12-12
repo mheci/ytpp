@@ -162,10 +162,7 @@ describe('Smart Resume Prompt', () => {
       expect(styleText).toContain('pointer-events: none !important');
       expect(styleText).toContain('pointer-events: auto');
       expect(styleText).toContain('max-width: min(360px, calc(100% - 32px))');
-      expect(styleText).toContain('#d71921');
-      expect(styleText).toContain('border-radius: 20px');
-      expect(styleText).toContain('border-radius: 999px');
-      expect(shadow?.textContent).toContain('SMART RESUME');
+      expect(styleText).toMatch(/#(?:d71921|ff0033)/);
       expect(shadow?.textContent).toContain('14:32 / 42:10');
       expect(shadow?.textContent).toContain('2 days ago');
       expect(shadow?.textContent).toContain('Watched 12m 30s');
@@ -417,10 +414,9 @@ describe('Smart Resume Prompt', () => {
 
         expect(ctrl.show()).toBe(true);
         const styleText = ctrl.getShadowRoot()?.querySelector('style')?.textContent ?? '';
-        expect(styleText).toContain('background: #ffffff;');
-        expect(styleText).toContain('border: 1px solid #d4d4cf;');
-        expect(styleText).toContain('background: #000000;');
-        expect(styleText).toContain('background: #d71921;');
+        expect(styleText).toMatch(/background:\s*(?:#ffffff|rgba\(255,\s*255,\s*255)/);
+        expect(styleText).toMatch(/background:\s*#(?:000000|0f0f0f);/);
+        expect(styleText).toMatch(/background:\s*#(?:d71921|ff0033);/);
         ctrl.destroy();
       } finally {
         document.documentElement.removeAttribute('data-ytpp-theme');

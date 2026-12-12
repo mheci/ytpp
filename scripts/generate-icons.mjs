@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Generates crisp anti-aliased SVG and PNG icons for YTPP — Nothing (YT) in public/icons/.
+ * Generates crisp anti-aliased SVG and PNG icons for YTPP - Nothing (YT) in public/icons/.
  * Emblem: Pure #000000 OLED rounded squircle with a crisp #2b2b2b border,
  * a geometric pure #ffffff dot-matrix play triangle, and a single iconic #d71921 Nothing Red dot.
- * Zero gradients, zero native dependencies — encodes standards-compliant RGBA PNGs via Node's zlib.
+ * Zero gradients, zero native dependencies - encodes standards-compliant RGBA PNGs via Node's zlib.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -237,7 +237,7 @@ export function generateIcons() {
     writeFileSync(resolve(ICONS_DIR, `icon-${size}.png`), png);
   }
   console.log(
-    `[ytpp:icons] Generated YTPP — Nothing (YT) SVG + PNG icons (${SIZES.join(', ')}) in public/icons/`,
+    `[ytpp:icons] Generated YTPP - Nothing (YT) SVG + PNG icons (${SIZES.join(', ')}) in public/icons/`,
   );
 }
 

@@ -24,13 +24,13 @@ describe('manifest', () => {
   });
 
   it('generates a Firefox-first MV3 manifest with strict CSP, MAIN-world bridge, and privacy metadata', () => {
-    const manifest = buildManifest({ version: '2.1.0', amoChannel: 'unlisted' });
+    const manifest = buildManifest({ version: '2.2.0', amoChannel: 'unlisted' });
 
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.name).toBe('YTPP — Nothing (YT)');
+    expect(manifest.name).toBe('YTPP - Nothing (YT)');
     expect(manifest.short_name).toBe('YTPP');
     expect(manifest.homepage_url).toBe(YTPP_HOMEPAGE_URL);
-    expect(manifest.version).toBe('2.1.0');
+    expect(manifest.version).toBe('2.2.0');
     expect(manifest.options_ui).toEqual({ page: 'options.html', open_in_tab: true });
     expect(manifest.browser_specific_settings.gecko.id).toBe(DEFAULT_GECKO_ID);
     expect(manifest.browser_specific_settings.gecko.strict_min_version).toBe('128.0');

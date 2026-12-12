@@ -172,7 +172,7 @@ const LOOP_PILL_CSS = `
   left: 16px;
   z-index: 2147483644;
   pointer-events: none !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Roboto, "YouTube Sans", Arial, sans-serif;
 }
 :host([data-in-player="true"]) {
   position: absolute;
@@ -184,33 +184,32 @@ const LOOP_PILL_CSS = `
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 999px;
-  background: #000000;
-  color: #ffffff;
+  border-radius: 18px;
+  background: rgba(15, 15, 15, 0.92);
+  color: #f1f1f1;
   font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  border: 1px solid #262626;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
   pointer-events: auto;
 }
 .ytpp-loop-badge {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 999px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  border-radius: 18px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  background: #d71921;
+  letter-spacing: 0.06em;
+  background: #ff0033;
   color: #ffffff;
 }
 .ytpp-loop-badge.paused {
-  background: #1a1a1a;
-  color: #8c8c8c;
-  border: 1px solid #262626;
+  background: rgba(255, 255, 255, 0.1);
+  color: #aaaaaa;
 }
 .ytpp-loop-group {
   display: inline-flex;
@@ -218,44 +217,40 @@ const LOOP_PILL_CSS = `
   gap: 4px;
 }
 .ytpp-loop-time {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: #ffffff;
-  min-width: 38px;
+  font-weight: 600;
+  color: #f1f1f1;
+  min-width: 36px;
   text-align: center;
 }
 .ytpp-loop-btn {
   appearance: none;
-  border: 1px solid #262626;
-  background: #111111;
-  color: #ffffff;
-  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f1f1;
+  border-radius: 18px;
   padding: 3px 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
   line-height: 1.2;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, color 120ms ease;
 }
 .ytpp-loop-btn:hover {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: #f1f1f1;
+  color: #0f0f0f;
 }
 .ytpp-loop-btn.clear {
-  background: #1a1a1a;
-  border-color: #3d3d3d;
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
 }
 .ytpp-loop-btn.clear:hover {
-  background: #d71921;
-  border-color: #d71921;
+  background: #ff0033;
+  border-color: #ff0033;
   color: #ffffff;
 }
 .ytpp-loop-sep {
-  color: #8c8c8c;
+  color: #aaaaaa;
 }
 `;
 
@@ -379,7 +374,7 @@ export class ABLoopController {
     this.state = setLoopPointA(this.state, video.currentTime, video.duration);
     this.onStateMutated();
     if (this.state.pointA !== null) {
-      showEnhancerToast(`Loop A set at ${formatDuration(this.state.pointA)}`, 'info', 1600);
+      showEnhancerToast(`Loop A set at ${formatDuration(this.state.pointA)}`, 'info');
     }
   }
 
@@ -389,7 +384,7 @@ export class ABLoopController {
     const prev = this.state;
     this.state = setLoopPointB(this.state, video.currentTime, video.duration);
     if (this.state === prev) {
-      showEnhancerToast('Point B must be at least 0.25s from Point A', 'warning', 1800);
+      showEnhancerToast('Point B must be at least 0.25s from Point A', 'warning');
       return;
     }
     this.onStateMutated();
@@ -398,7 +393,6 @@ export class ABLoopController {
       showEnhancerToast(
         `Loop active: ${formatDuration(this.state.pointA)} – ${formatDuration(this.state.pointB)}`,
         'success',
-        2000,
       );
     }
   }
@@ -427,7 +421,7 @@ export class ABLoopController {
     this.state = createABLoopState();
     this.onStateMutated();
     if (hadLoop && !options.silent) {
-      showEnhancerToast('A-B Loop cleared', 'info', 1400);
+      showEnhancerToast('A-B Loop cleared', 'info');
     }
   }
 
@@ -469,8 +463,8 @@ export class ABLoopController {
       range.style.width = `${geom.widthPct}%`;
       range.style.pointerEvents = 'none';
       range.style.background = this.state.active
-        ? 'rgba(215, 25, 33, 0.44)'
-        : 'rgba(140, 140, 140, 0.36)';
+        ? 'rgba(255, 0, 51, 0.42)'
+        : 'rgba(170, 170, 170, 0.36)';
       overlay.appendChild(range);
     }
 
@@ -481,7 +475,7 @@ export class ABLoopController {
     markerA.style.bottom = '-3px';
     markerA.style.left = `${geom.startPct}%`;
     markerA.style.width = '3px';
-    markerA.style.background = '#d71921';
+    markerA.style.background = '#ff0033';
     markerA.style.borderRadius = '2px';
     markerA.style.pointerEvents = 'none';
     markerA.style.transform = 'translateX(-1.5px)';
@@ -495,7 +489,7 @@ export class ABLoopController {
       markerB.style.bottom = '-3px';
       markerB.style.left = `${geom.endPct}%`;
       markerB.style.width = '3px';
-      markerB.style.background = '#d71921';
+      markerB.style.background = '#ff0033';
       markerB.style.borderRadius = '2px';
       markerB.style.pointerEvents = 'none';
       markerB.style.transform = 'translateX(-1.5px)';

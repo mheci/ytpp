@@ -298,7 +298,7 @@ export function BackupView({
               <strong style={{ fontSize: '13px' }}>Local-Only IndexedDB History</strong>
               <p class="ytpp-toggle-desc" style={{ margin: '3px 0 0' }}>
                 Watch sessions, smart resume timestamps, and bookmarks stay exclusively in your local
-                extension origin — immune to YouTube site-data clears and never synced to third-party servers.
+                extension origin - immune to YouTube site-data clears and never synced to third-party servers.
               </p>
             </div>
           </div>
@@ -335,7 +335,7 @@ export function BackupView({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
                 <strong class="ytpp-mono" style={{ fontSize: '15px', letterSpacing: '0.04em' }}>
-                  YTPP — Nothing (YT)
+                  YTPP - Nothing (YT)
                 </strong>
                 <span class="ytpp-nothing-pill">
                   <span class="ytpp-red-dot" aria-hidden="true" />

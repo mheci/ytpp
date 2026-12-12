@@ -4,7 +4,7 @@
  *   dist/artifacts/ytpp-source-v<version>.zip
  *
  * Excludes node_modules/, dist/, .git/, .env*, *.xpi, *.zip, coverage/, and OS junk.
- * Zero external dependencies — encodes a standard deflate-compressed ZIP archive using Node's zlib.
+ * Zero external dependencies - encodes a standard deflate-compressed ZIP archive using Node's zlib.
  */
 import {
   existsSync,

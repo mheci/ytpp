@@ -338,21 +338,30 @@ export class NavigationController {
     }
   }
 
-  private ensureAutoplayDisabled(): void {
-    const toggle = document.querySelector<HTMLElement>(
-      '.ytp-autonav-toggle-button[aria-checked="true"]',
-    );
-    if (toggle) {
+  private ensureAutoplayDisabled(): boolean {
+    const toggle = document.querySelector<HTMLElement>('.ytp-autonav-toggle-button');
+    if (!toggle) return false;
+    if (toggle.getAttribute('aria-checked') === 'true') {
       toggle.click();
     }
+    return true;
   }
 
   private schedulePreferenceRetry(): void {
     if (this.prefRetryTimer !== null) {
       window.clearTimeout(this.prefRetryTimer);
     }
+    // Skip retry when autoplay toggle is already found & off and theater is not requested
+    if (
+      !this.config.autoTheaterMode &&
+      this.config.autoDisableAutoplay &&
+      document.querySelector('.ytp-autonav-toggle-button[aria-checked="false"]')
+    ) {
+      return;
+    }
     this.prefRetryTimer = window.setTimeout(() => {
       this.prefRetryTimer = null;
+      if (typeof document !== 'undefined' && document.hidden) return;
       this.applyWatchPreferences();
     }, 900);
   }

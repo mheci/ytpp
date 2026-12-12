@@ -33,12 +33,14 @@ export interface QualityCodecControllerConfig {
   quality: QualityLockSettings;
   codec: CodecLockSettings;
   playbackGuards?: PlaybackGuardsSettings;
+  disableAutoplay?: boolean;
 }
 
 export class QualityCodecController {
   private quality: QualityLockSettings;
   private codec: CodecLockSettings;
   private playbackGuards: PlaybackGuardsSettings;
+  private disableAutoplay: boolean;
   private lastMediaInfo: ActiveMediaStreamInfo | null = null;
   private channelRetryTimer: number | null = null;
   private requestCounter = 0;
@@ -64,7 +66,6 @@ export class QualityCodecController {
         showEnhancerToast(
           `Switched from Auto-Dubbed to Original audio${targetLabel}`,
           'success',
-          2800,
         );
       }
     } catch {
@@ -78,10 +79,16 @@ export class QualityCodecController {
     this.playbackGuards = config.playbackGuards
       ? { ...config.playbackGuards }
       : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
+    this.disableAutoplay = Boolean(config.disableAutoplay);
   }
 
   private isAnyFeatureActive(): boolean {
-    return hasAnyBridgeFeatureEnabled(this.quality, this.codec, this.playbackGuards);
+    return hasAnyBridgeFeatureEnabled(
+      this.quality,
+      this.codec,
+      this.playbackGuards,
+      this.disableAutoplay,
+    );
   }
 
   private syncListeners(): void {
@@ -134,6 +141,9 @@ export class QualityCodecController {
     if (next.playbackGuards) {
       this.playbackGuards = { ...next.playbackGuards };
     }
+    if (next.disableAutoplay !== undefined) {
+      this.disableAutoplay = Boolean(next.disableAutoplay);
+    }
     this.syncListeners();
     this.syncToMainWorld();
     if (!this.isAnyFeatureActive() && this.channelRetryTimer !== null) {
@@ -175,6 +185,7 @@ export class QualityCodecController {
       quality: this.cloneQuality(this.quality),
       codec: { ...this.codec },
       playbackGuards: { ...this.playbackGuards },
+      disableAutoplay: this.disableAutoplay,
       resolvedTargetQuality,
     };
 

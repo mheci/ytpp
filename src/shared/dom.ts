@@ -127,17 +127,219 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   return node;
 }
 
+export interface CreateElOptions {
+  readonly className?: string;
+  readonly id?: string;
+  readonly text?: string;
+  readonly attrs?: Readonly<Record<string, string>>;
+  readonly styles?: Readonly<Partial<CSSStyleDeclaration>>;
+  readonly dataset?: Readonly<Record<string, string>>;
+  readonly title?: string;
+  readonly ariaLabel?: string;
+  readonly type?: string;
+  readonly disabled?: boolean;
+}
+
+export function createEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  options: CreateElOptions = {},
+  children: readonly (Node | string)[] = [],
+  doc: Document = document,
+): HTMLElementTagNameMap[K] {
+  const node = doc.createElement(tag);
+  if (options.className) node.className = options.className;
+  if (options.id) node.id = options.id;
+  if (options.text !== undefined) node.textContent = options.text;
+  if (options.title) node.title = options.title;
+  if (options.ariaLabel) node.setAttribute('aria-label', options.ariaLabel);
+  if (options.type && (node instanceof HTMLButtonElement || node instanceof HTMLInputElement)) {
+    node.type = options.type;
+  }
+  if (options.disabled !== undefined && 'disabled' in node) {
+    (node as HTMLButtonElement | HTMLInputElement).disabled = options.disabled;
+  }
+  if (options.attrs) {
+    for (const [k, v] of Object.entries(options.attrs)) {
+      node.setAttribute(k, v);
+    }
+  }
+  if (options.dataset) {
+    for (const [k, v] of Object.entries(options.dataset)) {
+      node.dataset[k] = v;
+    }
+  }
+  if (options.styles) {
+    for (const [k, v] of Object.entries(options.styles)) {
+      if (v !== undefined) {
+        (node.style as unknown as Record<string, string>)[k] = String(v);
+      }
+    }
+  }
+  for (const child of children) {
+    node.appendChild(typeof child === 'string' ? doc.createTextNode(child) : child);
+  }
+  return node;
+}
+
+export function createSvgIcon(
+  viewBox: string,
+  paths: readonly string[],
+  size = 16,
+  doc: Document = document,
+): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+export function createStyleSheetElement(cssText: string, doc: Document = document): HTMLStyleElement {
+  const style = doc.createElement('style');
+  style.textContent = cssText;
+  return style;
+}
+
 export function clearChildren(node: Node): void {
   while (node.firstChild) {
     node.removeChild(node.firstChild);
   }
 }
 
+/**
+ * Single source of truth for YTPP Shadow DOM overlay theme tokens.
+ * Updating tokens here updates every in-page overlay with zero per-file drift.
+ */
+export const YTPP_OVERLAY_THEME_CSS = `
+:host {
+  --ytpp-ov-bg: #000000;
+  --ytpp-ov-surface: #111111;
+  --ytpp-ov-surface-hover: #1a1a1a;
+  --ytpp-ov-border: #262626;
+  --ytpp-ov-text: #ffffff;
+  --ytpp-ov-muted: #8c8c8c;
+  --ytpp-ov-accent: #d71921;
+  --ytpp-ov-cta-bg: #ffffff;
+  --ytpp-ov-cta-fg: #000000;
+  --ytpp-ov-radius-card: 20px;
+  --ytpp-ov-radius-pill: 999px;
+  --ytpp-ov-font-sans: Roboto, "YouTube Sans", system-ui, -apple-system, sans-serif;
+  --ytpp-ov-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+`;
+
 export interface ShadowHostHandle {
   host: HTMLDivElement;
   shadow: ShadowRoot;
   style: HTMLStyleElement;
+  setCss: (cssText: string) => void;
   destroy: () => void;
+}
+
+export interface OverlayHostOptions {
+  id: string;
+  cssText: string;
+  parent?: Element | null;
+  fullscreenAware?: boolean;
+  pointerEvents?: 'none' | 'auto';
+  reuse?: boolean;
+  includeThemeTokens?: boolean;
+  mode?: ShadowRootMode;
+}
+
+export function getOverlayMountTarget(
+  fallback?: Element | null,
+  fullscreenAware = true,
+): { parent: Element; inFullscreen: boolean } | null {
+  if (typeof document === 'undefined') return null;
+  if (fullscreenAware && document.fullscreenElement) {
+    return { parent: document.fullscreenElement, inFullscreen: true };
+  }
+  const parent = fallback ?? document.body ?? document.documentElement;
+  return parent ? { parent, inFullscreen: false } : null;
+}
+
+export function createOverlayHost(options: OverlayHostOptions): ShadowHostHandle {
+  const {
+    id,
+    cssText,
+    parent,
+    fullscreenAware = false,
+    pointerEvents = 'none',
+    reuse = false,
+    includeThemeTokens = true,
+    mode = 'open',
+  } = options;
+
+  const resolved = getOverlayMountTarget(parent, fullscreenAware);
+  const mountParent = resolved?.parent ?? document.documentElement;
+  const fullCss = includeThemeTokens ? `${YTPP_OVERLAY_THEME_CSS}\n${cssText}` : cssText;
+
+  const existing = document.getElementById(id) as HTMLDivElement | null;
+  if (reuse && existing?.shadowRoot && existing.parentElement === mountParent) {
+    const existingStyle =
+      existing.shadowRoot.querySelector('style') ?? createStyleSheetElement(fullCss);
+    if (!existingStyle.parentNode) {
+      existing.shadowRoot.prepend(existingStyle);
+    }
+    return {
+      host: existing,
+      shadow: existing.shadowRoot,
+      style: existingStyle,
+      setCss: (nextCss: string) => {
+        existingStyle.textContent = includeThemeTokens
+          ? `${YTPP_OVERLAY_THEME_CSS}\n${nextCss}`
+          : nextCss;
+      },
+      destroy: () => {
+        existing.remove();
+      },
+    };
+  }
+  if (existing) {
+    existing.remove();
+  }
+
+  const host = document.createElement('div');
+  host.id = id;
+  host.setAttribute('data-ytpp-shadow-host', 'true');
+  host.setAttribute('data-ytpp-ui', 'true');
+  if (pointerEvents === 'none') {
+    host.style.pointerEvents = 'none';
+  }
+  if (resolved?.inFullscreen) {
+    host.setAttribute('data-in-player', 'true');
+  }
+  const shadow = host.attachShadow({ mode });
+
+  const style = createStyleSheetElement(fullCss);
+  shadow.appendChild(style);
+  mountParent.appendChild(host);
+
+  return {
+    host,
+    shadow,
+    style,
+    setCss: (nextCss: string) => {
+      style.textContent = includeThemeTokens
+        ? `${YTPP_OVERLAY_THEME_CSS}\n${nextCss}`
+        : nextCss;
+    },
+    destroy: () => {
+      host.remove();
+    },
+  };
 }
 
 export function createShadowHost(
@@ -146,39 +348,66 @@ export function createShadowHost(
   parent: Element = document.documentElement,
   mode: ShadowRootMode = 'open',
 ): ShadowHostHandle {
-  const existing = document.getElementById(id);
-  if (existing) {
-    existing.remove();
-  }
-
-  const host = document.createElement('div');
-  host.id = id;
-  host.setAttribute('data-ytpp-shadow-host', 'true');
-  const shadow = host.attachShadow({ mode });
-
-  const style = document.createElement('style');
-  style.textContent = cssText;
-  shadow.appendChild(style);
-
-  parent.appendChild(host);
-
-  return {
-    host,
-    shadow,
-    style,
-    destroy: () => {
-      host.remove();
-    },
-  };
+  return createOverlayHost({
+    id,
+    cssText,
+    parent,
+    mode,
+    pointerEvents: 'auto',
+    includeThemeTokens: false,
+  });
 }
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'range',
+  'submit',
+  'reset',
+  'file',
+  'image',
+]);
+
 export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!target || !(target instanceof Element)) return false;
-  const tag = target.tagName.toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  if (target.closest('[contenteditable="true"], [contenteditable=""], [role="textbox"]')) {
+  if (!target || typeof target !== 'object') return false;
+  const node = target as Partial<HTMLElement> & { nodeType?: number; tagName?: string };
+  if (node.nodeType !== 1) return false;
+  const tag = (node.tagName ?? '').toLowerCase();
+  if (tag === 'input') {
+    const inputType = ((node as HTMLInputElement).type ?? '').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(inputType);
+  }
+  if (tag === 'textarea' || tag === 'select') return true;
+  if (node.isContentEditable) return true;
+  if (typeof node.getAttribute === 'function') {
+    const ce = node.getAttribute('contenteditable');
+    if (ce !== null && ce.toLowerCase() !== 'false') return true;
+    const role = node.getAttribute('role');
+    if (role === 'textbox' || role === 'searchbox' || role === 'combobox') return true;
+  }
+  if (
+    typeof node.closest === 'function' &&
+    node.closest('[contenteditable]:not([contenteditable="false"]), input, textarea, [role="textbox"]')
+  ) {
     return true;
+  }
+  return false;
+}
+
+export function isEditableEvent(event: KeyboardEvent): boolean {
+  if (isEditableTarget(event.target)) return true;
+  if (typeof event.composedPath === 'function') {
+    for (const item of event.composedPath()) {
+      if (isEditableTarget(item)) return true;
+    }
+  }
+  if (typeof document !== 'undefined') {
+    let active: Element | null = document.activeElement;
+    while (active) {
+      if (isEditableTarget(active)) return true;
+      active = active.shadowRoot?.activeElement ?? null;
+    }
   }
   return false;
 }

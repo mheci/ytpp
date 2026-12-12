@@ -56,6 +56,7 @@ export interface WatchTrackerOptions {
 
 const DEFAULT_FLUSH_INTERVAL_MS = 5000;
 const TICK_INTERVAL_MS = 1000;
+const TIMEUPDATE_THROTTLE_MS = 250;
 const MIN_SEGMENT_SEC = 0.05;
 const MAX_SINGLE_TICK_WALL_SEC = 10;
 
@@ -216,6 +217,7 @@ export class WatchTimeTracker {
   private pendingSegStartSec: number | null = null;
   private pendingSegEndSec: number | null = null;
   private lastFlushWallMs = 0;
+  private lastTimeUpdateWallMs = 0;
 
   // Timers
   private tickTimerId: ReturnType<typeof setInterval> | null = null;
@@ -483,13 +485,13 @@ export class WatchTimeTracker {
 
     try {
       const result = this.onFlush(payload);
-      if (result && typeof (result as Promise<void>).catch === 'function') {
-        void (result as Promise<void>).catch(() => {
-          // Swallow transient extension messaging errors cleanly
+      if (result && typeof (result as Promise<void>).then === 'function') {
+        void (result as Promise<void>).then(undefined, () => {
+          // Swallow transient bfcache / disconnected runtime port rejections cleanly
         });
       }
     } catch {
-      // Swallow synchronous callback errors cleanly
+      // Swallow synchronous callback / disconnected extension context errors cleanly
     }
   }
 
@@ -825,9 +827,15 @@ export class WatchTimeTracker {
   }
 
   private onVideoTimeUpdate(): void {
-    if (!this.videoEl || this.paused) {
+    if (!this.videoEl || this.paused || !this.enabled || this.resumeHeld) {
       return;
     }
+
+    const nowMs = this.now();
+    if (nowMs - this.lastTimeUpdateWallMs < TIMEUPDATE_THROTTLE_MS) {
+      return;
+    }
+    this.lastTimeUpdateWallMs = nowMs;
 
     if (isAdPlaying(this.videoEl)) {
       if (this.isActivelyTracking) {
@@ -839,7 +847,7 @@ export class WatchTimeTracker {
     const pos = this.safeCurrentTime(this.videoEl);
 
     if (this.isActivelyTracking && this.lastTickWallMs !== null) {
-      const wallElapsed = Math.max(0.5, (this.now() - this.lastTickWallMs) / 1000);
+      const wallElapsed = Math.max(0.5, (nowMs - this.lastTickWallMs) / 1000);
       const maxContinuousStep = Math.max(4, wallElapsed * this.currentPlaybackRate * 2.5);
       const jump = pos - this.lastKnownVideoPosSec;
 

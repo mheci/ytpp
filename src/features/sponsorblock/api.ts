@@ -394,7 +394,7 @@ export class SponsorBlockApiClient {
         });
 
         if (response.status === 404) {
-          // 404 means no segments exist for any video with this hash prefix — cache briefly.
+          // 404 means no segments exist for any video with this hash prefix - cache briefly.
           return { segments: [], negative: true };
         }
 

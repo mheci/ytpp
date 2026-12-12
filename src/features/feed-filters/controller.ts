@@ -231,20 +231,37 @@ export class FeedFilterController {
   private navListenersAttached = false;
   private observer: MutationObserver | null = null;
   private rafId: number | null = null;
+  private idleId: number | null = null;
   private throttleTimerId: ReturnType<typeof setTimeout> | null = null;
   private lastScanMs = 0;
+  private dirtyWhileHidden = false;
+  private settingsSignature = '';
+  private cardMemo = new WeakMap<Element, string>();
+  private evaluationCount = 0;
 
   private readonly boundHandleNav = () => this.scheduleScan();
+  private readonly boundHandleVisibility = () => {
+    if (!this.doc.hidden && this.dirtyWhileHidden) {
+      this.dirtyWhileHidden = false;
+      this.scheduleScan();
+    }
+  };
 
   constructor(options: FeedFilterControllerOptions = {}) {
     this.settings = options.settings ?? { ...DEFAULT_FEED_FILTER_SETTINGS };
     this.doc = options.doc ?? document;
     this.win = options.win ?? window;
     this.now = options.now ?? (() => Date.now());
+    this.settingsSignature = this.computeSettingsSignature(this.settings);
   }
 
   public isObserving(): boolean {
     return this.observer !== null;
+  }
+
+  /** Number of full card evaluations performed (excludes WeakMap cache hits). */
+  public getEvaluationCount(): number {
+    return this.evaluationCount;
   }
 
   public start(): void {
@@ -264,6 +281,7 @@ export class FeedFilterController {
 
   public updateSettings(next: FeedFilterSettings): void {
     this.settings = next;
+    this.settingsSignature = this.computeSettingsSignature(next);
     if (this.destroyed || !this.started) {
       return;
     }
@@ -280,7 +298,7 @@ export class FeedFilterController {
 
   /**
    * Immediately scans all video cards in the document and updates `data-ytpp-ff`.
-   * Returns counts of hidden and dimmed cards.
+   * Memoizes evaluated cards via WeakMap so unchanged cards are skipped in O(1).
    */
   public scanNow(): { scanned: number; hidden: number; dimmed: number } {
     if (this.destroyed) {
@@ -316,8 +334,22 @@ export class FeedFilterController {
       }
 
       scanned += 1;
+      const sig = this.buildCardSignature(card);
+      if (this.cardMemo.get(card) === sig) {
+        const cachedAttr = card.getAttribute(FEED_FILTER_ATTR);
+        if (cachedAttr === 'hide') {
+          hidden += 1;
+        } else if (cachedAttr === 'dim') {
+          dimmed += 1;
+        }
+        continue;
+      }
+
+      this.evaluationCount += 1;
       const meta = extractFeedCardMeta(card);
       const decision = evaluateFeedCard(meta, this.settings, nowMs);
+      this.cardMemo.set(card, sig);
+
       const currentAttr = card.getAttribute(FEED_FILTER_ATTR);
 
       if (decision.action === 'show') {
@@ -344,18 +376,39 @@ export class FeedFilterController {
       this.destroyed ||
       !hasActiveFeedFilters(this.settings, this.now()) ||
       this.rafId !== null ||
+      this.idleId !== null ||
       this.throttleTimerId !== null
     ) {
       return;
     }
 
+    if (this.doc.hidden) {
+      this.dirtyWhileHidden = true;
+      return;
+    }
+
     const elapsed = this.now() - this.lastScanMs;
-    const runWithRaf = () => {
+    const winWithIdle = this.win as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+
+    const runBatched = () => {
       this.throttleTimerId = null;
-      if (this.destroyed) {
+      if (this.destroyed || this.doc.hidden) {
+        if (this.doc.hidden) {
+          this.dirtyWhileHidden = true;
+        }
         return;
       }
-      if (typeof this.win.requestAnimationFrame === 'function') {
+      if (typeof winWithIdle.requestIdleCallback === 'function') {
+        this.idleId = winWithIdle.requestIdleCallback(
+          () => {
+            this.idleId = null;
+            this.scanNow();
+          },
+          { timeout: 200 },
+        );
+      } else if (typeof this.win.requestAnimationFrame === 'function') {
         this.rafId = this.win.requestAnimationFrame(() => {
           this.rafId = null;
           this.scanNow();
@@ -366,9 +419,9 @@ export class FeedFilterController {
     };
 
     if (elapsed >= SCAN_THROTTLE_MS) {
-      runWithRaf();
+      runBatched();
     } else {
-      this.throttleTimerId = setTimeout(runWithRaf, SCAN_THROTTLE_MS - elapsed);
+      this.throttleTimerId = setTimeout(runBatched, SCAN_THROTTLE_MS - elapsed);
     }
   }
 
@@ -381,6 +434,39 @@ export class FeedFilterController {
     this.deactivateRuntime();
   }
 
+  private computeSettingsSignature(s: FeedFilterSettings): string {
+    return JSON.stringify([
+      s.enabled,
+      s.hideAutoDubbedCards,
+      s.hideLiveStreams,
+      s.hidePremieres,
+      s.hideMixes,
+      s.hideWatchedCards,
+      s.dimWatchedCards,
+      s.minViews,
+      s.maxAgeDays,
+      s.blockedKeywords,
+      s.blockedChannels.map((c) => `${c.identifier}:${c.snoozeUntil ?? ''}`),
+    ]);
+  }
+
+  private buildCardSignature(card: Element): string {
+    const titleText =
+      card.querySelector('#video-title, a#video-title-link, h3')?.textContent?.trim() ?? '';
+    const chText =
+      card.querySelector('ytd-channel-name, a[href*="/@"], a[href*="/channel/"]')?.textContent?.trim() ?? '';
+    const metaText =
+      card.querySelector('#metadata-line')?.textContent?.trim() ?? '';
+    const progressEl = card.querySelector<HTMLElement>(
+      'ytd-thumbnail-overlay-resume-playback-renderer #progress, .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment',
+    );
+    const progressW = progressEl?.style.width ?? '';
+    const badgeCount = card.querySelectorAll(
+      'ytd-badge-supported-renderer, badge-shape, [overlay-style]',
+    ).length;
+    return `${this.settingsSignature}|${titleText}|${chText}|${metaText}|${progressW}|${badgeCount}`;
+  }
+
   private activateRuntime(): void {
     this.ensureStyle();
 
@@ -390,6 +476,10 @@ export class FeedFilterController {
         this.observer = new MutationObserver((mutations) => {
           if (!hasActiveFeedFilters(this.settings, this.now())) {
             this.deactivateRuntime();
+            return;
+          }
+          if (this.doc.hidden) {
+            this.dirtyWhileHidden = true;
             return;
           }
           for (const m of mutations) {
@@ -407,6 +497,7 @@ export class FeedFilterController {
       this.navListenersAttached = true;
       this.win.addEventListener('yt-navigate-finish', this.boundHandleNav);
       this.win.addEventListener('yt-page-data-updated', this.boundHandleNav);
+      this.doc.addEventListener('visibilitychange', this.boundHandleVisibility);
     }
 
     this.scanNow();
@@ -414,6 +505,8 @@ export class FeedFilterController {
 
   private deactivateRuntime(): void {
     this.cancelScheduledScan();
+    this.dirtyWhileHidden = false;
+    this.cardMemo = new WeakMap<Element, string>();
 
     if (this.observer) {
       this.observer.disconnect();
@@ -424,6 +517,7 @@ export class FeedFilterController {
       this.navListenersAttached = false;
       this.win.removeEventListener('yt-navigate-finish', this.boundHandleNav);
       this.win.removeEventListener('yt-page-data-updated', this.boundHandleNav);
+      this.doc.removeEventListener('visibilitychange', this.boundHandleVisibility);
     }
 
     this.clearAllCardAttributes();
@@ -454,6 +548,13 @@ export class FeedFilterController {
   }
 
   private cancelScheduledScan(): void {
+    const winWithIdle = this.win as Window & {
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (this.idleId !== null && typeof winWithIdle.cancelIdleCallback === 'function') {
+      winWithIdle.cancelIdleCallback(this.idleId);
+      this.idleId = null;
+    }
     if (this.rafId !== null && typeof this.win.cancelAnimationFrame === 'function') {
       this.win.cancelAnimationFrame(this.rafId);
       this.rafId = null;

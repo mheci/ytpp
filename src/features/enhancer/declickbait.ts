@@ -1,5 +1,5 @@
 /**
- * Smart Video Enhancements — De-Clickbait Title Normalizer & Thumbnail Frame Rewriter.
+ * Smart Video Enhancements - De-Clickbait Title Normalizer & Thumbnail Frame Rewriter.
  * Pure functions + clean reversible DOM observer (restores originals when disabled).
  */
 
@@ -191,7 +191,7 @@ export function normalizeClickbaitTitle(title: string): string {
     }
 
     // Separator punctuation resets sentence start
-    if (/^[-–—|:/•]+$/.test(segment)) {
+    if (/^[-–\u2014|:/•]+$/.test(segment)) {
       atSentenceStart = true;
       return segment;
     }
@@ -273,8 +273,10 @@ const THUMBNAIL_SELECTOR = 'img[src*="ytimg.com/vi"]';
 export class DeClickbaitController {
   private config: DeClickbaitConfig;
   private observer: MutationObserver | null = null;
-  private rafId: number | null = null;
+  private scheduledId: number | null = null;
+  private usedIdleCallback = false;
   private enabled = false;
+  private processedElements = new WeakSet<Element>();
 
   constructor(config: DeClickbaitConfig) {
     this.config = { ...config };
@@ -339,19 +341,30 @@ export class DeClickbaitController {
       this.observer.disconnect();
       this.observer = null;
     }
-    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+    if (this.scheduledId !== null) {
+      if (this.usedIdleCallback && typeof cancelIdleCallback === 'function') {
+        cancelIdleCallback(this.scheduledId);
+      } else {
+        window.clearTimeout(this.scheduledId);
+      }
+      this.scheduledId = null;
     }
   }
 
   private scheduleScan(): void {
-    if (this.rafId !== null) return;
-    if (typeof requestAnimationFrame === 'function') {
-      this.rafId = requestAnimationFrame(() => {
-        this.rafId = null;
-        this.scan();
-      });
+    if (this.scheduledId !== null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const run = (): void => {
+      this.scheduledId = null;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.scan();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      this.usedIdleCallback = true;
+      this.scheduledId = requestIdleCallback(run, { timeout: 300 });
+    } else if (typeof window !== 'undefined') {
+      this.usedIdleCallback = false;
+      this.scheduledId = window.setTimeout(run, 50);
     } else {
       this.scan();
     }
@@ -387,7 +400,10 @@ export class DeClickbaitController {
       delete el.dataset.ytppNormalizedTitle;
     }
 
-    if (el.dataset.ytppOrigTitle) return;
+    if (el.dataset.ytppOrigTitle) {
+      this.processedElements.add(el);
+      return;
+    }
 
     const normalized = normalizeClickbaitTitle(current);
     if (normalized !== current) {
@@ -395,20 +411,27 @@ export class DeClickbaitController {
       el.dataset.ytppNormalizedTitle = normalized;
       el.textContent = normalized;
     }
+    this.processedElements.add(el);
   }
 
   private processThumbnailImage(img: HTMLImageElement): void {
     const src = img.getAttribute('src');
     if (!src) return;
+    if (this.processedElements.has(img) && img.dataset.ytppRewrittenSrc === src) return;
 
     const frame = this.config.thumbnailFrame ?? 'hq2';
     const rewritten = rewriteClickbaitThumbnailUrl(src, frame);
-    if (!rewritten || rewritten === src) return;
+    if (!rewritten || rewritten === src) {
+      this.processedElements.add(img);
+      return;
+    }
 
     if (!img.dataset.ytppOrigSrc) {
       img.dataset.ytppOrigSrc = src;
     }
+    img.dataset.ytppRewrittenSrc = rewritten;
     img.src = rewritten;
+    this.processedElements.add(img);
   }
 
   private restoreTitles(): void {

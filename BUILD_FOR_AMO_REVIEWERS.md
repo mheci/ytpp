@@ -1,6 +1,6 @@
 # Build Instructions for Mozilla AMO Reviewers
 
-This document describes how to reproducibly build **YTPP — Nothing (YT)** from the submitted source archive (`ytpp-source-v<version>.zip`).
+This document describes how to reproducibly build **YTPP - Nothing (YT)** from the submitted source archive (`ytpp-source-v<version>.zip`).
 
 ## Build Environment
 
@@ -12,7 +12,7 @@ This document describes how to reproducibly build **YTPP — Nothing (YT)** from
 
 1. Extract the source archive into a clean directory and enter it:
    ```bash
-   unzip ytpp-source-v2.1.0.zip -d ytpp-src
+   unzip ytpp-source-v2.2.0.zip -d ytpp-src
    cd ytpp-src
    ```
 
@@ -41,13 +41,13 @@ This document describes how to reproducibly build **YTPP — Nothing (YT)** from
 ## Output Artifacts
 
 The compiled extension directory is written to `dist/firefox/`:
-- `dist/firefox/manifest.json` — Generated from `src/manifest.ts`
-- `dist/firefox/background.js` — Classic IIFE bundle built from `src/background/index.ts`
-- `dist/firefox/main-world-bridge.js` — Classic IIFE MAIN-world bundle built from `src/content/main-world-bridge.ts`
-- `dist/firefox/early.js` — Classic IIFE `document_start` bundle built from `src/content/early.ts`
-- `dist/firefox/content.js` — Classic IIFE `document_idle` bundle built from `src/content/index.ts`
-- `dist/firefox/popup.html` & `dist/firefox/options.html` — Preact UI bundles built from `src/ui/`
-- `dist/firefox/icons/` — Generated PNG/SVG icons from `scripts/generate-icons.mjs`
+- `dist/firefox/manifest.json` - Generated from `src/manifest.ts`
+- `dist/firefox/background.js` - Classic IIFE bundle built from `src/background/index.ts`
+- `dist/firefox/main-world-bridge.js` - Classic IIFE MAIN-world bundle built from `src/content/main-world-bridge.ts`
+- `dist/firefox/early.js` - Classic IIFE `document_start` bundle built from `src/content/early.ts`
+- `dist/firefox/content.js` - Classic IIFE `document_idle` bundle built from `src/content/index.ts`
+- `dist/firefox/popup.html` & `dist/firefox/options.html` - Preact UI bundles built from `src/ui/`
+- `dist/firefox/icons/` - Generated PNG/SVG icons from `scripts/generate-icons.mjs`
 
 ## Security & Code Notes for Reviewers
 

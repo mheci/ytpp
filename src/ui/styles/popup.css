@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YTPP v2.1 — Nothing (YT) Extension Popup Shell
+   YTPP v2.1 - Nothing (YT) Extension Popup Shell
    PRESERVES v2.0.1 Firefox Cold-Open 400x560 Intrinsic Frame (Zero Collapse)
    ========================================================================== */
 
@@ -56,7 +56,7 @@ body.ytpp-popup-body #app {
   }
 }
 
-/* Header — stark Nothing monochrome + #d71921 dot */
+/* Header - stark Nothing monochrome + #d71921 dot */
 .ytpp-popup-header {
   display: flex;
   align-items: center;
@@ -149,7 +149,7 @@ body.ytpp-popup-body #app {
   color: var(--ytpp-contrast-fg);
 }
 
-/* Scrollable Body — flex: 1, min-height: 0, zero horizontal overflow */
+/* Scrollable Body - flex: 1, min-height: 0, zero horizontal overflow */
 .ytpp-popup-content {
   flex: 1 1 auto;
   min-height: 0;

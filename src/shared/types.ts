@@ -1,6 +1,6 @@
 /**
  * Shared TypeScript contracts for YouTube Power Plus (YTPP).
- * Zero runtime dependencies — safe for background, content scripts, and Preact UI.
+ * Zero runtime dependencies - safe for background, content scripts, and Preact UI.
  */
 
 export type DeepPartial<T> = {

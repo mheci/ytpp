@@ -219,12 +219,12 @@ export function QuickControlsTab({
       onNotify(
         'info',
         res.data.reloadRecommended
-          ? `Codec set to ${label} — refresh tab to apply to current video`
+          ? `Codec set to ${label} - refresh tab to apply to current video`
           : `Codec set to ${label}`,
       );
     } else {
       await onUpdateSettings({ enhancer: { codec: { preset, ...flags } } });
-      onNotify('info', `Codec saved (${label}) — applies on next video or refresh`);
+      onNotify('info', `Codec saved (${label}) - applies on next video or refresh`);
     }
   };
 
@@ -252,24 +252,37 @@ export function QuickControlsTab({
   };
 
   const handleAudioBoost = async (boostPercent: number) => {
-    if (!video) return;
-    onVideoStateChange({
-      ...video,
-      audio: { ...video.audio, boostPercent },
+    const clamped = Math.max(0, Math.min(300, Math.round(boostPercent)));
+    const nextAudio = { ...settings.enhancer.audio, boostPercent: clamped };
+    onReplaceSettings({
+      ...settings,
+      enhancer: { ...settings.enhancer, audio: nextAudio },
     });
-    await dispatchTabAction(tabContext.tabId, { type: 'UI_SET_AUDIO', boostPercent });
+    if (video) {
+      onVideoStateChange({
+        ...video,
+        audio: nextAudio,
+      });
+    }
+    await sendMessage({ type: 'UI_SET_AUDIO', boostPercent: clamped });
   };
 
   const handleNightMode = async () => {
-    if (!video) return;
-    const nightMode = !video.audio.nightMode;
-    onVideoStateChange({
-      ...video,
-      audio: { ...video.audio, nightMode },
+    const nightMode = !settings.enhancer.audio.nightMode;
+    const nextAudio = { ...settings.enhancer.audio, nightMode };
+    onReplaceSettings({
+      ...settings,
+      enhancer: { ...settings.enhancer, audio: nextAudio },
     });
-    const res = await dispatchTabAction(tabContext.tabId, { type: 'UI_SET_AUDIO', nightMode });
+    if (video) {
+      onVideoStateChange({
+        ...video,
+        audio: nextAudio,
+      });
+    }
+    const res = await sendMessage({ type: 'UI_SET_AUDIO', nightMode });
     if (res.ok) {
-      onNotify('info', nightMode ? 'Night Mode compressor enabled' : 'Night Mode disabled');
+      onNotify('info', nightMode ? 'Night Mode compressor enabled (all tabs)' : 'Night Mode disabled');
     }
   };
 
@@ -407,7 +420,7 @@ export function QuickControlsTab({
     const res = await dispatchTabAction(tabContext.tabId, { type: 'ELEMENTS_START_PICKER' });
     const started = res.ok && Boolean((res.data as { ok?: boolean } | null)?.ok);
     if (started) {
-      onNotify('info', 'Element Picker active — click any element on YouTube');
+      onNotify('info', 'Element Picker active - click any element on YouTube');
     } else {
       onNotify(
         'error',
@@ -587,29 +600,35 @@ export function QuickControlsTab({
           <div class="ytpp-audio-row">
             <IconVolume size={14} />
             <label class="ytpp-sr-only" htmlFor="ytpp-popup-boost">
-              Audio Boost
+              Volume Control (All YouTube Tabs)
             </label>
             <input
               id="ytpp-popup-boost"
               type="range"
               class="ytpp-range"
-              min={100}
+              min={0}
               max={300}
-              step={10}
-              value={video.audio.boostPercent}
+              step={5}
+              value={settings.enhancer.audio.boostPercent}
               onInput={(e) =>
                 void handleAudioBoost(Number((e.currentTarget as HTMLInputElement).value))
               }
             />
-            <span class="ytpp-mono" style={{ fontSize: '11.5px', minWidth: '38px', textAlign: 'right' }}>
-              {video.audio.boostPercent}%
-            </span>
             <button
               type="button"
-              class={`ytpp-btn ytpp-btn-sm ${video.audio.nightMode ? 'ytpp-btn-primary' : ''}`}
-              aria-pressed={video.audio.nightMode}
+              class="ytpp-btn ytpp-btn-ghost ytpp-mono"
+              style={{ fontSize: '11.5px', minWidth: '42px', padding: '2px 5px', textAlign: 'right' }}
+              title="Click to reset volume to 100%"
+              onClick={() => void handleAudioBoost(100)}
+            >
+              {settings.enhancer.audio.boostPercent}%
+            </button>
+            <button
+              type="button"
+              class={`ytpp-btn ytpp-btn-sm ${settings.enhancer.audio.nightMode ? 'ytpp-btn-primary' : ''}`}
+              aria-pressed={settings.enhancer.audio.nightMode}
               onClick={() => void handleNightMode()}
-              title="Toggle Night Mode audio compressor"
+              title="Toggle Night Mode audio compressor across all tabs"
             >
               <IconMoon size={12} />
               <span>Night</span>
@@ -675,7 +694,51 @@ export function QuickControlsTab({
             </button>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <section class="ytpp-card ytpp-card-pad" style={{ padding: '11px 12px' }} aria-label="Global volume control">
+          <div class="ytpp-section-title" style={{ marginBottom: '6px' }}>
+            <span>Volume Control (All Tabs)</span>
+            <span class="ytpp-badge ytpp-num">{settings.enhancer.audio.boostPercent}%</span>
+          </div>
+          <div class="ytpp-audio-row">
+            <IconVolume size={14} />
+            <label class="ytpp-sr-only" htmlFor="ytpp-popup-global-boost">
+              Volume Control (All YouTube Tabs)
+            </label>
+            <input
+              id="ytpp-popup-global-boost"
+              type="range"
+              class="ytpp-range"
+              min={0}
+              max={300}
+              step={5}
+              value={settings.enhancer.audio.boostPercent}
+              onInput={(e) =>
+                void handleAudioBoost(Number((e.currentTarget as HTMLInputElement).value))
+              }
+            />
+            <button
+              type="button"
+              class="ytpp-btn ytpp-btn-ghost ytpp-mono"
+              style={{ fontSize: '11.5px', minWidth: '42px', padding: '2px 5px', textAlign: 'right' }}
+              title="Click to reset volume to 100%"
+              onClick={() => void handleAudioBoost(100)}
+            >
+              {settings.enhancer.audio.boostPercent}%
+            </button>
+            <button
+              type="button"
+              class={`ytpp-btn ytpp-btn-sm ${settings.enhancer.audio.nightMode ? 'ytpp-btn-primary' : ''}`}
+              aria-pressed={settings.enhancer.audio.nightMode}
+              onClick={() => void handleNightMode()}
+              title="Toggle Night Mode audio compressor across all tabs"
+            >
+              <IconMoon size={12} />
+              <span>Night</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       <section class="ytpp-card ytpp-card-pad" style={{ padding: '11px 12px' }} aria-label="Playback guards quick toggles">
         <div class="ytpp-section-title" style={{ marginBottom: '8px' }}>

@@ -38,7 +38,7 @@ export const DEFAULT_RESUME_PROMPT_CONFIG: ResumePromptConfig = {
   minRemainingSec: DEFAULT_HISTORY_SETTINGS.minRemainingSec,
   rewindBufferSec: DEFAULT_HISTORY_SETTINGS.rewindBufferSec,
   autoResume: DEFAULT_HISTORY_SETTINGS.autoResume,
-  autoDismissSec: DEFAULT_HISTORY_SETTINGS.autoDismissSec,
+  autoDismissSec: 4,
   respectUrlTimestamp: DEFAULT_HISTORY_SETTINGS.respectUrlTimestamp,
 };
 
@@ -152,18 +152,17 @@ function createSvgIcon(
 }
 
 function buildStyles(light: boolean): string {
-  const bg = light ? '#ffffff' : '#000000';
-  const surface = light ? '#f2f2ee' : '#111111';
-  const border = light ? '#d4d4cf' : '#262626';
-  const textPrimary = light ? '#000000' : '#ffffff';
-  const textSecondary = light ? '#5c5c5c' : '#8c8c8c';
-  const trackBg = light ? '#e5e5e0' : '#262626';
-  const primaryBtnBg = light ? '#000000' : '#ffffff';
-  const primaryBtnFg = light ? '#ffffff' : '#000000';
-  const primaryBtnHover = light ? '#1f1f1f' : '#e6e6e6';
-  const secBtnBg = light ? '#f0f0ec' : '#1a1a1a';
-  const secBtnHover = light ? '#e4e4de' : '#262626';
-  const kbdBg = light ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.12)';
+  const bg = light ? 'rgba(255, 255, 255, 0.96)' : 'rgba(15, 15, 15, 0.92)';
+  const border = light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)';
+  const textPrimary = light ? '#0f0f0f' : '#f1f1f1';
+  const textSecondary = light ? '#606060' : '#aaaaaa';
+  const trackBg = light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.16)';
+  const primaryBtnBg = light ? '#0f0f0f' : '#f1f1f1';
+  const primaryBtnFg = light ? '#ffffff' : '#0f0f0f';
+  const primaryBtnHover = light ? '#272727' : '#d9d9d9';
+  const secBtnBg = light ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.10)';
+  const secBtnHover = light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.20)';
+  const kbdBg = light ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
   const primaryKbdBg = light ? 'rgba(255, 255, 255, 0.18)' : 'rgba(0, 0, 0, 0.12)';
 
   return `
@@ -175,7 +174,7 @@ function buildStyles(light: boolean): string {
       z-index: 2147483640;
       pointer-events: none !important;
       box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      font-family: Roboto, "YouTube Sans", Arial, sans-serif;
     }
     .ytpp-card {
       pointer-events: auto;
@@ -185,8 +184,10 @@ function buildStyles(light: boolean): string {
       background: ${bg};
       color: ${textPrimary};
       border: 1px solid ${border};
-      border-radius: 20px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.28);
+      border-radius: 12px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.24);
       overflow: hidden;
       animation: ytpp-slide-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
@@ -195,11 +196,10 @@ function buildStyles(light: boolean): string {
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .ytpp-body {
-      padding: 15px 16px 15px;
+      padding: 14px 16px 14px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
-      background: linear-gradient(180deg, ${surface} 0%, ${bg} 100%);
+      gap: 10px;
     }
     .ytpp-header {
       display: flex;
@@ -217,21 +217,18 @@ function buildStyles(light: boolean): string {
       width: 7px;
       height: 7px;
       border-radius: 999px;
-      background: #d71921;
+      background: #ff0033;
       flex-shrink: 0;
     }
     .ytpp-title {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
       color: ${textPrimary};
       white-space: nowrap;
     }
     .ytpp-rel {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
+      font-size: 12px;
       color: ${textSecondary};
       white-space: nowrap;
       overflow: hidden;
@@ -239,23 +236,22 @@ function buildStyles(light: boolean): string {
     }
     .ytpp-close {
       background: transparent;
-      border: 1px solid transparent;
+      border: none;
       color: ${textSecondary};
       cursor: pointer;
-      width: 26px;
-      height: 26px;
-      border-radius: 999px;
+      width: 28px;
+      height: 28px;
+      border-radius: 18px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+      transition: background 120ms ease, color 120ms ease;
       padding: 0;
       flex-shrink: 0;
     }
     .ytpp-close:hover,
     .ytpp-close:focus-visible {
       background: ${secBtnHover};
-      border-color: ${border};
       color: ${textPrimary};
       outline: none;
     }
@@ -268,16 +264,13 @@ function buildStyles(light: boolean): string {
       color: ${textSecondary};
     }
     .ytpp-timestamp {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 15px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
       color: ${textPrimary};
     }
     .ytpp-watchtime {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
+      font-size: 12px;
       color: ${textSecondary};
       font-variant-numeric: tabular-nums;
     }
@@ -291,7 +284,7 @@ function buildStyles(light: boolean): string {
     .ytpp-progress-fill {
       height: 100%;
       border-radius: 999px;
-      background: #d71921;
+      background: #ff0033;
       transition: width 200ms ease;
     }
     .ytpp-actions {
@@ -304,18 +297,19 @@ function buildStyles(light: boolean): string {
     .ytpp-btn {
       flex: 1 1 auto;
       height: 34px;
-      border-radius: 999px;
-      border: 1px solid transparent;
+      border-radius: 18px;
+      border: none;
       cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
+      font-family: Roboto, "YouTube Sans", Arial, sans-serif;
+      font-size: 13px;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 0 13px;
-      transition: transform 100ms ease, background 130ms ease, border-color 130ms ease;
+      padding: 0 14px;
+      transition: transform 100ms ease, background 130ms ease;
       white-space: nowrap;
       box-sizing: border-box;
     }
@@ -329,12 +323,11 @@ function buildStyles(light: boolean): string {
     .ytpp-btn-primary:hover,
     .ytpp-btn-primary:focus-visible {
       background: ${primaryBtnHover};
-      outline: 2px solid #d71921;
+      outline: 2px solid #ff0033;
       outline-offset: 2px;
     }
     .ytpp-btn-secondary {
       background: ${secBtnBg};
-      border-color: ${border};
       color: ${textPrimary};
       flex: 0 1 auto;
     }
@@ -350,7 +343,7 @@ function buildStyles(light: boolean): string {
       font-weight: 700;
       line-height: 1;
       padding: 2px 5px;
-      border-radius: 999px;
+      border-radius: 4px;
       background: ${kbdBg};
       color: inherit;
     }
@@ -365,7 +358,7 @@ function buildStyles(light: boolean): string {
     .ytpp-dismiss-bar {
       height: 100%;
       width: 100%;
-      background: #d71921;
+      background: #ff0033;
       transform-origin: left center;
     }
   `;
@@ -625,7 +618,7 @@ export class ResumePromptController {
 
     const titleText = this.doc.createElement('span');
     titleText.className = 'ytpp-title';
-    titleText.textContent = 'SMART RESUME';
+    titleText.textContent = 'Resume watching';
 
     const relText = this.doc.createElement('span');
     relText.className = 'ytpp-rel';

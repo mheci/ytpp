@@ -20,6 +20,7 @@ import {
   type SponsorBlockTransport,
 } from '@features/sponsorblock/controller';
 import { getBrowser } from '@shared/browser';
+import { isKillSwitched } from '@shared/bridge';
 import { createDefaultSettings } from '@shared/defaults';
 import {
   errorResponse,
@@ -28,14 +29,12 @@ import {
   sendMessage,
   type YTPPMessage,
 } from '@shared/messages';
-import { loadSettings, onSettingsChanged } from '@shared/storage';
+import { loadSettings, onSettingsChanged, resolveEffectiveSettings } from '@shared/storage';
 import type { YTPPSettings } from '@shared/types';
 import {
-  extractVideoId,
+  createYouTubeLifecycleHub,
   extractWatchMetadata,
-  getPlayerElement,
-  getVideoElement,
-  isShortsUrl,
+  type YouTubePageSnapshot,
 } from '@shared/youtube';
 
 declare global {
@@ -47,39 +46,6 @@ declare global {
 function isPrivateBrowsingContext(): boolean {
   const api = getBrowser();
   return Boolean(api?.extension?.inIncognitoContext);
-}
-
-function isKillSwitched(): boolean {
-  try {
-    const param = new URLSearchParams(window.location.search).get('ytpp');
-    if (param === 'off') {
-      window.sessionStorage.setItem('ytpp_disabled', '1');
-      return true;
-    }
-    if (param === 'on') {
-      window.sessionStorage.removeItem('ytpp_disabled');
-      return false;
-    }
-    return window.sessionStorage.getItem('ytpp_disabled') === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * When the master extension switch (`settings.enabled`) is OFF, returns a safe
- * all-disabled projection so every controller immediately goes zero-footprint.
- */
-function resolveEffectiveSettings(raw: YTPPSettings): YTPPSettings {
-  if (raw.enabled) {
-    return raw;
-  }
-  const off = createDefaultSettings();
-  return {
-    ...off,
-    enabled: false,
-    uiTheme: raw.uiTheme,
-  };
 }
 
 function createUnifiedSponsorBlockTransport(): SponsorBlockTransport {
@@ -132,33 +98,6 @@ function findTitleAnchor(): HTMLElement | null {
   );
 }
 
-function waitForVideoAndPlayer(
-  maxWaitMs = 6000,
-): Promise<{ video: HTMLVideoElement; player: HTMLElement } | null> {
-  const existingVideo = getVideoElement(document);
-  const existingPlayer = getPlayerElement(document);
-  if (existingVideo && existingPlayer) {
-    return Promise.resolve({ video: existingVideo, player: existingPlayer });
-  }
-
-  return new Promise((resolve) => {
-    const start = Date.now();
-    const timer = window.setInterval(() => {
-      const video = getVideoElement(document);
-      const player = getPlayerElement(document);
-      if (video && player) {
-        window.clearInterval(timer);
-        resolve({ video, player });
-        return;
-      }
-      if (Date.now() - start >= maxWaitMs) {
-        window.clearInterval(timer);
-        resolve(null);
-      }
-    }, 150);
-  });
-}
-
 async function initContentApp(): Promise<void> {
   if (isKillSwitched() || window.__ytppContentBootstrapped) {
     return;
@@ -176,7 +115,7 @@ async function initContentApp(): Promise<void> {
     (inPrivateWindow && s.history.incognitoPause);
 
   // ---------------------------------------------------------------------------
-  // 1. Element Controller (Injector + Visual Picker) — zero-footprint when OFF
+  // 1. Element Controller (Injector + Visual Picker) - zero-footprint when OFF
   // ---------------------------------------------------------------------------
   const elementInjector = createElementInjector();
   if (settings.elements.enabled) {
@@ -320,16 +259,19 @@ async function initContentApp(): Promise<void> {
   // ---------------------------------------------------------------------------
   // SPA Video Lifecycle Synchronization (Smart Resume + SponsorBlock + RYD)
   // ---------------------------------------------------------------------------
-  async function syncVideoFeatures(forceReeval = false): Promise<void> {
-    const url = window.location.href;
-    const videoId = extractVideoId(url);
-    const isShort = isShortsUrl(url);
+  const lifecycleHub = createYouTubeLifecycleHub();
+
+  async function syncVideoFeatures(
+    snapshot: YouTubePageSnapshot = lifecycleHub.getSnapshot(),
+    forceReeval = false,
+  ): Promise<void> {
+    const { url, videoId, isShort } = snapshot;
 
     // Same video (e.g., yt-page-data-updated fired mid-load): refresh channel metadata
     // without incrementing navGeneration or aborting an in-flight Smart Resume fetch.
     if (!forceReeval && videoId !== null && videoId === currentNavVideoId) {
       if (settings.sponsorBlock.enabled && lastLoadedSbVideoId === videoId) {
-        const meta = extractWatchMetadata(document);
+        const meta = snapshot.metadata;
         sponsorBlock.setChannel({
           channelId: meta.channelId || undefined,
           channelName: meta.channelName || undefined,
@@ -380,7 +322,7 @@ async function initContentApp(): Promise<void> {
     historyTracker.setResumeHold(shouldCheckResume);
 
     try {
-      const media = await waitForVideoAndPlayer();
+      const media = await lifecycleHub.waitForVideoAndPlayer();
       if (gen !== navGeneration) {
         return;
       }
@@ -431,7 +373,7 @@ async function initContentApp(): Promise<void> {
             video,
             container: player,
             config: settings.history,
-            url: window.location.href,
+            url,
             onAction: () => {
               if (activeResumePrompt === prompt) {
                 activeResumePrompt = null;
@@ -458,16 +400,12 @@ async function initContentApp(): Promise<void> {
     }
   }
 
-  const handleNavigation = (): void => {
-    void syncVideoFeatures(false);
-  };
-
-  window.addEventListener('yt-navigate-finish', handleNavigation);
-  window.addEventListener('yt-page-data-updated', handleNavigation);
-  window.addEventListener('popstate', handleNavigation);
+  const unsubscribeLifecycle = lifecycleHub.subscribe((snapshot) => {
+    void syncVideoFeatures(snapshot, false);
+  });
 
   // Initial sync for current page
-  void syncVideoFeatures(false);
+  void syncVideoFeatures(lifecycleHub.getSnapshot(), false);
 
   // ---------------------------------------------------------------------------
   // Live Settings Hot-Reloading
@@ -523,7 +461,7 @@ async function initContentApp(): Promise<void> {
     const rydJustEnabled = !prevEffective.enhancer.ryd.enabled && settings.enhancer.ryd.enabled;
     const histJustEnabled = !prevEffective.history.enabled && settings.history.enabled;
     if (sbJustEnabled || rydJustEnabled || histJustEnabled) {
-      void syncVideoFeatures(true);
+      void syncVideoFeatures(lifecycleHub.getSnapshot(), true);
     }
   });
 
@@ -567,9 +505,8 @@ async function initContentApp(): Promise<void> {
   window.addEventListener(
     'pagehide',
     () => {
-      window.removeEventListener('yt-navigate-finish', handleNavigation);
-      window.removeEventListener('yt-page-data-updated', handleNavigation);
-      window.removeEventListener('popstate', handleNavigation);
+      unsubscribeLifecycle();
+      lifecycleHub.destroy();
       unsubscribeSettings();
       activeResumePrompt?.destroy();
       elementPicker.destroy();

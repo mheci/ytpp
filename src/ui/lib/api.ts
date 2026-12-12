@@ -1,7 +1,14 @@
 import { getActiveYouTubeTab, getBrowser, openExtensionOptions } from '@shared/browser';
 import { createDefaultSettings, DEFAULT_SPONSORBLOCK_STATS } from '@shared/defaults';
-import { sendMessage, sendTabMessage, type YTPPMessage, type YTPPResponse } from '@shared/messages';
 import {
+  sendMessage,
+  sendTabMessage,
+  type YTPPMessage,
+  type YTPPMessageResponseMap,
+  type YTPPResponse,
+} from '@shared/messages';
+import {
+  areAllFeaturesOff,
   loadSettings,
   loadSponsorBlockStats,
   onSettingsChanged,
@@ -62,7 +69,7 @@ export function getExtensionVersion(): string {
   } catch {
     // Ignore
   }
-  return '2.1.0';
+  return '2.2.0';
 }
 
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
@@ -166,18 +173,18 @@ export async function fetchActiveTabContext(): Promise<ActiveTabContext> {
   const pageType = detectPageType(url);
   let videoState: ActiveVideoState | null = null;
   if (pageType === 'watch' || pageType === 'shorts') {
-    const stateRes = await withTimeout(
-      sendTabMessage(tab.id, { type: 'UI_GET_ACTIVE_VIDEO_STATE' }),
-      TAB_IPC_TIMEOUT_MS,
-      { ok: false as const, error: 'Tab state request timed out' },
+    const stateRes = await sendTabMessage(
+      tab.id,
+      { type: 'UI_GET_ACTIVE_VIDEO_STATE' },
+      { timeoutMs: TAB_IPC_TIMEOUT_MS },
     );
     if (stateRes.ok) {
       videoState = stateRes.data;
       if (videoState && videoState.mediaInfo === undefined) {
-        const mediaRes = await withTimeout(
-          sendTabMessage(tab.id, { type: 'UI_GET_MEDIA_INFO' }),
-          TAB_IPC_TIMEOUT_MS,
-          { ok: false as const, error: 'Media info request timed out' },
+        const mediaRes = await sendTabMessage(
+          tab.id,
+          { type: 'UI_GET_MEDIA_INFO' },
+          { timeoutMs: TAB_IPC_TIMEOUT_MS },
         );
         if (mediaRes.ok && mediaRes.data) {
           videoState = { ...videoState, mediaInfo: mediaRes.data };
@@ -198,14 +205,15 @@ export async function fetchActiveTabContext(): Promise<ActiveTabContext> {
 export async function dispatchTabAction<M extends YTPPMessage>(
   tabId: number | null,
   msg: M,
-): Promise<YTPPResponse<unknown>> {
+  timeoutMs?: number,
+): Promise<YTPPResponse<YTPPMessageResponseMap[M['type']]>> {
   if (tabId === null) {
     return { ok: false, error: 'No active YouTube tab detected.' };
   }
-  return sendTabMessage(tabId, msg);
+  return sendTabMessage(tabId, msg, timeoutMs ? { timeoutMs } : undefined);
 }
 
-export async function setTabQuality(
+export function setTabQuality(
   tabId: number | null,
   params: {
     targetQuality: VideoQualityLevel;
@@ -213,10 +221,7 @@ export async function setTabQuality(
     channelId?: string | null;
   },
 ): Promise<YTPPResponse<{ ok: boolean; targetQuality: VideoQualityLevel }>> {
-  if (tabId === null) {
-    return { ok: false, error: 'No active YouTube tab detected.' };
-  }
-  return sendTabMessage(tabId, {
+  return dispatchTabAction(tabId, {
     type: 'UI_SET_QUALITY',
     targetQuality: params.targetQuality,
     enabled: params.enabled,
@@ -224,7 +229,7 @@ export async function setTabQuality(
   });
 }
 
-export async function setTabCodec(
+export function setTabCodec(
   tabId: number | null,
   params: {
     preset?: CodecPreset;
@@ -236,35 +241,26 @@ export async function setTabCodec(
     blockHdr?: boolean;
   },
 ): Promise<YTPPResponse<{ ok: boolean; preset: CodecPreset; reloadRecommended: boolean }>> {
-  if (tabId === null) {
-    return { ok: false, error: 'No active YouTube tab detected.' };
-  }
-  return sendTabMessage(tabId, {
+  return dispatchTabAction(tabId, {
     type: 'UI_SET_CODEC',
     ...params,
   });
 }
 
-export async function setTabPlaybackGuards(
+export function setTabPlaybackGuards(
   tabId: number | null,
   guards: Partial<PlaybackGuardsSettings>,
 ): Promise<YTPPResponse<{ ok: boolean; guards: PlaybackGuardsSettings }>> {
-  if (tabId === null) {
-    return { ok: false, error: 'No active YouTube tab detected.' };
-  }
-  return sendTabMessage(tabId, {
+  return dispatchTabAction(tabId, {
     type: 'UI_SET_PLAYBACK_GUARDS',
     guards,
   });
 }
 
-export async function fetchTabMediaInfo(
+export function fetchTabMediaInfo(
   tabId: number | null,
 ): Promise<YTPPResponse<ActiveMediaStreamInfo | null>> {
-  if (tabId === null) {
-    return { ok: false, error: 'No active YouTube tab detected.' };
-  }
-  return sendTabMessage(tabId, { type: 'UI_GET_MEDIA_INFO' });
+  return dispatchTabAction(tabId, { type: 'UI_GET_MEDIA_INFO' });
 }
 
 export function buildWatchUrl(videoId: string, timestampSec?: number): string {
@@ -329,38 +325,7 @@ export function formatPageTypeLabel(pageType: PageType | 'not_youtube'): string 
   }
 }
 
-export function areAllFeaturesOff(settings: YTPPSettings): boolean {
-  const e = settings.enhancer;
-  const g = e.playbackGuards;
-  return !(
-    settings.history.enabled ||
-    settings.sponsorBlock.enabled ||
-    settings.elements.enabled ||
-    settings.feedFilters.enabled ||
-    e.quality.enabled ||
-    e.codec.enabled ||
-    e.ryd.enabled ||
-    e.wheelControls.enabled ||
-    e.linkCleaner.enabled ||
-    e.speed.enabled ||
-    e.playerControls.enabled ||
-    g.disableStableVolume ||
-    g.disableAmbientMode ||
-    g.disableVoiceBoost ||
-    g.blockAutoDubbed ||
-    e.redirectShortsToWatch ||
-    e.autoTheaterMode ||
-    e.disableAutoplay ||
-    e.singleActiveVideoTab ||
-    e.showRemainingTime ||
-    e.commandPaletteEnabled ||
-    e.keyboardShortcutsEnabled ||
-    e.abLoopEnabled ||
-    e.bookmarksEnabled ||
-    e.declickbait.normalizeTitles ||
-    e.declickbait.replaceThumbnails
-  );
-}
+export { areAllFeaturesOff };
 
 export function cycleTheme(current: UITheme): UITheme {
   if (current === 'system') return 'dark';

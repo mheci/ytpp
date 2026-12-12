@@ -405,7 +405,7 @@ export function IconFilter(p: IconProps): JSX.Element {
 }
 
 /**
- * Bespoke YTPP — Nothing (YT) SVG emblem:
+ * Bespoke YTPP - Nothing (YT) SVG emblem:
  * Pure #000000 squircle, subtle #2b2b2b border, crisp #ffffff dot-matrix play triangle,
  * and a single iconic #d71921 Nothing Red dot in the top-right corner. Zero gradients.
  */

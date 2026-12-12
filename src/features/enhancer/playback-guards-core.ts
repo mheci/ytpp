@@ -5,7 +5,7 @@
  * - Block Voice Boost
  * - Block Auto-Dubbed Videos (Force Original Audio Track)
  *
- * Zero DOM/browser runtime dependencies — safe for MAIN-world and ISOLATED-world bundles.
+ * Zero DOM/browser runtime dependencies - safe for MAIN-world and ISOLATED-world bundles.
  */
 
 import type { PlaybackGuardsSettings } from '@shared/types';
@@ -46,6 +46,7 @@ export const YT_GUARD_STORAGE_KEYS = {
   ambientMode: 'yt-player-cinematic-lighting',
   voiceBoost: 'yt-player-voice-boost',
   voiceBoostEnabled: 'yt-player-voice-boost-enabled',
+  autonav: 'yt-player-autonav',
 } as const;
 
 export interface ExtractedAudioTrackMeta {
@@ -151,6 +152,23 @@ export function applyYtPlayerStorageGuards(
   }
 
   return written;
+}
+
+/**
+ * Write pre-boot `yt-player-autonav` localStorage flag when `disableAutoplay` is enabled.
+ */
+export function applyYtAutonavStorageGuard(
+  storage: Pick<Storage, 'setItem'>,
+  disableAutoplay: boolean,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!disableAutoplay) return false;
+  try {
+    storage.setItem(YT_GUARD_STORAGE_KEYS.autonav, buildDisabledYtStorageValue('false', nowMs));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

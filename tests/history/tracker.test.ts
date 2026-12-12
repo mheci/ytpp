@@ -402,7 +402,7 @@ describe('WatchTimeTracker', () => {
     ctrl.video.dispatchEvent(new Event('seeked'));
     tracker.flush(true);
 
-    // ZERO flushes allowed while held — saved lastPositionSec is protected!
+    // ZERO flushes allowed while held - saved lastPositionSec is protected!
     expect(flushes).toHaveLength(0);
 
     // User clicks Resume -> video jumps to 870s and plays, then hold releases

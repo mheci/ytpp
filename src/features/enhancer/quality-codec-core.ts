@@ -1,6 +1,6 @@
 /**
  * Pure Logic Core for YTPP Playback Quality Lock & Video Codec Control.
- * Zero DOM/browser runtime dependencies — safe for both MAIN-world and ISOLATED-world bundles.
+ * Zero DOM/browser runtime dependencies - safe for both MAIN-world and ISOLATED-world bundles.
  */
 
 import type {
@@ -67,6 +67,7 @@ export interface QualityCodecBridgeConfig {
   quality: QualityLockSettings;
   codec: CodecLockSettings;
   playbackGuards?: PlaybackGuardsSettings;
+  disableAutoplay?: boolean;
   resolvedTargetQuality: VideoQualityLevel;
 }
 
@@ -126,7 +127,7 @@ export function formatQualityLabel(level: VideoQualityLevel): string {
 /**
  * Resolve effective codec blocks from preset + granular flags.
  * CRITICAL SAFETY GUARD: never allows all 3 video codecs (AV1 + VP9 + H.264) to be blocked
- * simultaneously — automatically keeps H.264 unblocked so playback can never brick.
+ * simultaneously - automatically keeps H.264 unblocked so playback can never brick.
  */
 export function resolveCodecBlocks(settings: CodecLockSettings): EffectiveCodecBlocks {
   if (!settings.enabled) {
@@ -407,7 +408,7 @@ export function selectBestQualityLevel(params: {
     return sortedAvailable[0] ?? null;
   }
 
-  // Default: 'nearest-lower' — highest quality with rank > targetRank
+  // Default: 'nearest-lower' - highest quality with rank > targetRank
   for (const q of sortedAvailable) {
     const r = QUALITY_LADDER.indexOf(q);
     if (r > targetRank) {
@@ -427,6 +428,7 @@ export function hasAnyBridgeFeatureEnabled(
   quality: QualityLockSettings | null | undefined,
   codec: CodecLockSettings | null | undefined,
   playbackGuards?: PlaybackGuardsSettings | null,
+  disableAutoplay = false,
 ): boolean {
   const qualityActive = Boolean(quality?.enabled && quality.targetQuality !== 'auto');
   const codecActive = Boolean(
@@ -438,7 +440,12 @@ export function hasAnyBridgeFeatureEnabled(
         codec.block60fps ||
         codec.blockHdr),
   );
-  return qualityActive || codecActive || hasAnyPlaybackGuardEnabled(playbackGuards);
+  return (
+    qualityActive ||
+    codecActive ||
+    hasAnyPlaybackGuardEnabled(playbackGuards) ||
+    Boolean(disableAutoplay)
+  );
 }
 
 /**
@@ -522,6 +529,8 @@ export function parseBridgeConfig(raw: string | null | undefined): QualityCodecB
       ? parsePlaybackGuardsSettings(obj.playbackGuards)
       : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
 
+  const disableAutoplay = typeof obj.disableAutoplay === 'boolean' ? obj.disableAutoplay : false;
+
   return {
     version: 1,
     quality: {
@@ -543,6 +552,7 @@ export function parseBridgeConfig(raw: string | null | undefined): QualityCodecB
       blockHdr: Boolean(c.blockHdr),
     },
     playbackGuards,
+    disableAutoplay,
     resolvedTargetQuality,
   };
 }

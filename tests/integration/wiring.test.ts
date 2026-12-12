@@ -298,4 +298,34 @@ describe('integration/background-wiring', () => {
     expect(saved.feedFilters.blockedChannels).toHaveLength(1);
     expect(saved.feedFilters.blockedChannels[0]?.snoozeUntil).toBe(9999999999999);
   });
+
+  it('persists UI_SET_AUDIO across 0%–300% and broadcasts to all open YouTube tabs', async () => {
+    const broadcasts: unknown[] = [];
+    const router = createBackgroundRouter({
+      historyDb: db,
+      broadcastToYouTubeTabs: async (msg) => {
+        broadcasts.push(msg);
+      },
+    });
+
+    const res = await router.handleMessage({
+      type: 'UI_SET_AUDIO',
+      boostPercent: 40,
+      nightMode: true,
+    });
+    expect(res.ok).toBe(true);
+
+    const saved = await loadSettings();
+    expect(saved.enhancer.audio.boostPercent).toBe(40);
+    expect(saved.enhancer.audio.nightMode).toBe(true);
+
+    expect(broadcasts).toHaveLength(1);
+    expect(broadcasts[0]).toEqual({
+      type: 'UI_SET_AUDIO',
+      boostPercent: 40,
+      nightMode: true,
+      monoDownmix: false,
+      fromBroadcast: true,
+    });
+  });
 });

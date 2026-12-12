@@ -1,10 +1,6 @@
+import { clearChildren, createEl, createStyleSheetElement } from '@shared/dom';
+import { formatTimestamp } from '@shared/youtube';
 import { getCategoryColor, getCategoryMetadata } from './categories';
-import {
-  clearChildren,
-  createEl,
-  createStyleSheetElement,
-  formatTimestamp,
-} from './dom-utils';
 import type { SponsorBlockSettings, SponsorSegment } from './types';
 
 const PROGRESS_BAR_STYLES = `

@@ -164,7 +164,7 @@ export async function captureVideoScreenshot(
     const msg = isSecurity
       ? 'Cannot capture screenshot: video is DRM-protected or cross-origin restricted.'
       : 'Screenshot capture failed on this video frame.';
-    showEnhancerToast(msg, 'error', 3400);
+    showEnhancerToast(msg, 'error');
     return { ok: false, copied: false, downloaded: false, error: msg };
   }
 

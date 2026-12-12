@@ -1,6 +1,8 @@
 import { describe, expect, it, afterEach } from 'vitest';
 import {
+  createYouTubeLifecycleHub,
   detectPageType,
+  extractCurrentChannelId,
   extractUrlTimestampSec,
   extractVideoId,
   extractWatchMetadata,
@@ -12,6 +14,7 @@ import {
   getVideoThumbnailUrl,
   isShortsUrl,
   isValidVideoId,
+  normalizeChannelKey,
   parseTimestamp,
   shortsToWatchUrl,
 } from '../../src/shared/youtube.js';
@@ -125,5 +128,46 @@ describe('shared/youtube', () => {
     expect(getVideoThumbnailUrl('dQw4w9WgXcQ', 'hq2')).toBe(
       'https://i.ytimg.com/vi/dQw4w9WgXcQ/hq2.jpg',
     );
+    expect(extractCurrentChannelId(document)).toBe('@devtools');
+  });
+
+  it('normalizes channel keys and dispatches unified SPA lifecycle snapshots', () => {
+    expect(normalizeChannelKey('https://www.youtube.com/@Veritasium/videos')).toBe('@veritasium');
+    expect(normalizeChannelKey('/channel/UCBcRF18a7Qf58cCRy5xuWwQ')).toBe(
+      'UCBcRF18a7Qf58cCRy5xuWwQ',
+    );
+    expect(normalizeChannelKey('/c/Fireship')).toBe('c:fireship');
+    expect(normalizeChannelKey('')).toBeNull();
+
+    const target = new EventTarget();
+    let currentUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const hub = createYouTubeLifecycleHub({
+      targetWindow: target,
+      doc: document,
+      getUrl: () => currentUrl,
+    });
+
+    expect(hub.getSnapshot().videoId).toBe('dQw4w9WgXcQ');
+    expect(hub.getSnapshot().pageType).toBe('watch');
+
+    const events: Array<{ videoId: string | null; reason: string }> = [];
+    const unsubscribe = hub.subscribe((snap, reason) => {
+      events.push({ videoId: snap.videoId, reason });
+    });
+
+    currentUrl = 'https://www.youtube.com/shorts/abc12345678';
+    target.dispatchEvent(new Event('yt-navigate-finish'));
+    target.dispatchEvent(new Event('yt-page-data-updated'));
+
+    expect(events).toEqual([
+      { videoId: 'abc12345678', reason: 'yt-navigate-finish' },
+      { videoId: 'abc12345678', reason: 'yt-page-data-updated' },
+    ]);
+
+    unsubscribe();
+    target.dispatchEvent(new Event('popstate'));
+    expect(events).toHaveLength(2);
+
+    hub.destroy();
   });
 });

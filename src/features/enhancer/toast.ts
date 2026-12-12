@@ -1,11 +1,14 @@
 /**
  * Crisp Obsidian Precision Shadow DOM toast notifications for YTPP enhancer actions.
- * Pure DOM creation — zero innerHTML, strict pointer-events: none, fullscreen-safe.
+ * Pure DOM creation - zero innerHTML, strict pointer-events: none, fullscreen-safe.
  */
 
-import { createEl, createShadowOverlay } from './utils';
+import { createOverlayHost } from '@shared/dom';
+import { createEl } from './utils';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
+
+export const DEFAULT_ENHANCER_TOAST_MS = 4000;
 
 const TOAST_HOST_ID = 'ytpp-enhancer-toast-host';
 
@@ -17,7 +20,7 @@ const TOAST_CSS = `
   right: 16px;
   z-index: 2147483646;
   pointer-events: none !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--ytpp-ov-font-sans);
 }
 :host([data-in-player="true"]) {
   position: absolute;
@@ -36,15 +39,15 @@ const TOAST_CSS = `
   align-items: center;
   gap: 8px;
   max-width: 340px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #000000;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: var(--ytpp-ov-radius-pill);
+  background: var(--ytpp-ov-bg);
+  color: var(--ytpp-ov-text);
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  border: 1px solid #262626;
+  border: 1px solid var(--ytpp-ov-border);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   pointer-events: none !important;
   opacity: 0;
@@ -60,43 +63,27 @@ const TOAST_CSS = `
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: #d71921;
+  background: var(--ytpp-ov-accent);
 }
 .ytpp-toast[data-tone="success"] .ytpp-toast-dot { background: #10b981; }
 .ytpp-toast[data-tone="warning"] .ytpp-toast-dot { background: #f59e0b; }
-.ytpp-toast[data-tone="error"] .ytpp-toast-dot { background: #d71921; }
+.ytpp-toast[data-tone="error"] .ytpp-toast-dot { background: var(--ytpp-ov-accent); }
 `;
-
-function resolveToastParent(): { parent: HTMLElement; inPlayer: boolean } | null {
-  if (typeof document === 'undefined') return null;
-  const fsEl = document.fullscreenElement as HTMLElement | null;
-  if (fsEl) {
-    return { parent: fsEl, inPlayer: true };
-  }
-  const body = document.body ?? document.documentElement;
-  return body ? { parent: body, inPlayer: false } : null;
-}
 
 export function showEnhancerToast(
   message: string,
   tone: ToastTone = 'info',
-  durationMs = 2600,
+  durationMs = DEFAULT_ENHANCER_TOAST_MS,
 ): void {
-  const target = resolveToastParent();
-  if (!target) return;
-
-  const existing = document.getElementById(TOAST_HOST_ID);
-  if (existing && existing.parentElement !== target.parent) {
-    existing.remove();
-  }
-
-  const { host, shadow } = createShadowOverlay(TOAST_HOST_ID, TOAST_CSS, target.parent);
-  host.style.pointerEvents = 'none';
-  if (target.inPlayer) {
-    host.setAttribute('data-in-player', 'true');
-  } else {
-    host.removeAttribute('data-in-player');
-  }
+  if (typeof document === 'undefined') return;
+  const { host, shadow } = createOverlayHost({
+    id: TOAST_HOST_ID,
+    cssText: TOAST_CSS,
+    fullscreenAware: true,
+    pointerEvents: 'none',
+    reuse: true,
+    includeThemeTokens: true,
+  });
 
   let stack = shadow.querySelector<HTMLDivElement>('.ytpp-toast-stack');
   if (!stack) {

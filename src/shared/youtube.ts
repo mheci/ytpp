@@ -24,7 +24,10 @@ export function isValidVideoId(id: string | null | undefined): id is string {
  * Extracts a validated 11-character YouTube video ID from standard watch,
  * shorts, embed, live, or youtu.be URLs.
  */
-export function extractVideoId(input: string | URL): string | null {
+export function extractVideoId(
+  input: string | URL,
+  options?: { allowAnyHost?: boolean },
+): string | null {
   const url = toUrl(input);
   if (!url) return null;
 
@@ -36,7 +39,7 @@ export function extractVideoId(input: string | URL): string | null {
     host === 'youtube-nocookie.com' ||
     host.endsWith('.youtube-nocookie.com');
 
-  if (!isYtHost) return null;
+  if (!options?.allowAnyHost && !isYtHost) return null;
 
   if (host === 'youtu.be') {
     const id = url.pathname.replace(/^\/+/, '').split('/')[0] ?? null;
@@ -140,17 +143,18 @@ export function extractUrlTimestampSec(input: string | URL): number | null {
   return null;
 }
 
-export function formatTimestamp(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+export function formatTimestamp(seconds: number, includeMillis = false): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return includeMillis ? '0:00.00' : '0:00';
   const total = Math.floor(seconds);
   const hrs = Math.floor(total / 3600);
   const mins = Math.floor((total % 3600) / 60);
   const secs = total % 60;
   const secStr = secs.toString().padStart(2, '0');
-  if (hrs > 0) {
-    return `${hrs}:${mins.toString().padStart(2, '0')}:${secStr}`;
-  }
-  return `${mins}:${secStr}`;
+  const base =
+    hrs > 0 ? `${hrs}:${mins.toString().padStart(2, '0')}:${secStr}` : `${mins}:${secStr}`;
+  if (!includeMillis) return base;
+  const hundredths = Math.floor((seconds - total) * 100);
+  return `${base}.${String(hundredths).padStart(2, '0')}`;
 }
 
 export function formatDurationHuman(seconds: number): string {
@@ -214,10 +218,54 @@ export interface WatchPageMetadata {
   channelUrl: string;
 }
 
-export function extractWatchMetadata(doc: Document = document): WatchPageMetadata {
+/**
+ * Normalize a channel URL, handle (`@name`), or `/channel/UC...` path into a stable storage key.
+ */
+export function normalizeChannelKey(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('@')) {
+    return trimmed.toLowerCase();
+  }
+
+  if (/^UC[a-zA-Z0-9_-]{10,}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  let pathname = trimmed;
+  try {
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      pathname = new URL(trimmed).pathname;
+    }
+  } catch {
+    // treat as path
+  }
+
+  const handleMatch = pathname.match(/\/(@[a-zA-Z0-9_.-]+)/);
+  if (handleMatch?.[1]) {
+    return handleMatch[1].toLowerCase();
+  }
+
+  const channelMatch = pathname.match(/\/channel\/([a-zA-Z0-9_-]+)/);
+  if (channelMatch?.[1]) {
+    return channelMatch[1];
+  }
+
+  const customMatch = pathname.match(/\/(?:c|user)\/([a-zA-Z0-9_.-]+)/);
+  if (customMatch?.[1]) {
+    return `c:${customMatch[1].toLowerCase()}`;
+  }
+
+  return null;
+}
+
+export function extractCurrentVideoTitle(doc: Document = document): string {
+  if (typeof doc === 'undefined') return '';
   const titleEl =
     doc.querySelector('ytd-watch-metadata h1 yt-formatted-string') ??
     doc.querySelector('h1.ytd-watch-metadata') ??
+    doc.querySelector('#title h1') ??
     doc.querySelector('h1.title yt-formatted-string') ??
     doc.querySelector('meta[name="title"]');
 
@@ -229,12 +277,49 @@ export function extractWatchMetadata(doc: Document = document): WatchPageMetadat
         : sanitizeText(titleEl.textContent ?? '', 300);
   }
   if (!title && doc.title) {
-    title = sanitizeText(doc.title.replace(/\s*-\s*YouTube$/i, ''), 300);
+    title = sanitizeText(doc.title.replace(/\s*-\s*YouTube\s*$/i, ''), 300);
   }
+  return title;
+}
+
+export function extractCurrentChannelName(doc: Document = document): string {
+  if (typeof doc === 'undefined') return '';
+  const channelLink =
+    doc.querySelector<HTMLAnchorElement>(
+      'ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a, #owner #channel-name a',
+    ) ?? doc.querySelector<HTMLAnchorElement>('#upload-info ytd-channel-name a');
+  return sanitizeText(channelLink?.textContent ?? '', 160);
+}
+
+export function extractCurrentChannelId(doc: Document = document): string | null {
+  if (typeof doc === 'undefined') return null;
+
+  const selectors = [
+    'ytd-watch-metadata ytd-channel-name a[href]',
+    'ytd-video-owner-renderer a.yt-simple-endpoint[href]',
+    '#owner #channel-name a[href]',
+    '#owner ytd-channel-name a[href]',
+    'link[itemprop="url"][href*="youtube.com/"]',
+  ];
+
+  for (const selector of selectors) {
+    const el = doc.querySelector<HTMLAnchorElement | HTMLLinkElement>(selector);
+    const href = el?.getAttribute('href');
+    if (!href) continue;
+
+    const normalized = normalizeChannelKey(href);
+    if (normalized) return normalized;
+  }
+
+  return null;
+}
+
+export function extractWatchMetadata(doc: Document = document): WatchPageMetadata {
+  const title = extractCurrentVideoTitle(doc);
 
   const channelLink =
     doc.querySelector<HTMLAnchorElement>(
-      'ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a',
+      'ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a, #owner #channel-name a',
     ) ?? doc.querySelector<HTMLAnchorElement>('#upload-info ytd-channel-name a');
 
   const channelName = sanitizeText(channelLink?.textContent ?? '', 160);
@@ -267,5 +352,154 @@ export function extractWatchMetadata(doc: Document = document): WatchPageMetadat
     channelName: channelName || 'Unknown Channel',
     channelId,
     channelUrl,
+  };
+}
+
+export function waitForVideoAndPlayer(options?: {
+  root?: ParentNode;
+  timeoutMs?: number;
+  pollMs?: number;
+}): Promise<{ video: HTMLVideoElement; player: HTMLElement } | null> {
+  const root = options?.root ?? document;
+  const timeoutMs = options?.timeoutMs ?? 6000;
+  const pollMs = options?.pollMs ?? 150;
+
+  const existingVideo = getVideoElement(root);
+  const existingPlayer = getPlayerElement(root);
+  if (existingVideo && existingPlayer) {
+    return Promise.resolve({ video: existingVideo, player: existingPlayer });
+  }
+
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const timer = globalThis.setInterval(() => {
+      const video = getVideoElement(root);
+      const player = getPlayerElement(root);
+      if (video && player) {
+        globalThis.clearInterval(timer);
+        resolve({ video, player });
+        return;
+      }
+      if (Date.now() - start >= timeoutMs) {
+        globalThis.clearInterval(timer);
+        resolve(null);
+      }
+    }, pollMs);
+  });
+}
+
+export type YouTubeNavReason =
+  | 'initial'
+  | 'yt-navigate-finish'
+  | 'yt-page-data-updated'
+  | 'popstate'
+  | 'manual';
+
+export interface YouTubePageSnapshot {
+  url: string;
+  pageType: PageType;
+  videoId: string | null;
+  isShort: boolean;
+  video: HTMLVideoElement | null;
+  player: HTMLElement | null;
+  metadata: WatchPageMetadata;
+}
+
+export type YouTubeLifecycleListener = (
+  snapshot: YouTubePageSnapshot,
+  reason: YouTubeNavReason,
+) => void;
+
+export interface YouTubeLifecycleHub {
+  getSnapshot(): YouTubePageSnapshot;
+  subscribe(listener: YouTubeLifecycleListener): () => void;
+  refresh(reason?: YouTubeNavReason): void;
+  waitForVideoAndPlayer(
+    timeoutMs?: number,
+  ): Promise<{ video: HTMLVideoElement; player: HTMLElement } | null>;
+  destroy(): void;
+}
+
+export interface YouTubeLifecycleHubOptions {
+  targetWindow?: EventTarget & { location?: { href: string } };
+  doc?: Document;
+  getUrl?: () => string;
+}
+
+/**
+ * Single SPA lifecycle hub for YouTube navigation events (`yt-navigate-finish`,
+ * `yt-page-data-updated`, `popstate`) and unified watch-page snapshots.
+ */
+export function createYouTubeLifecycleHub(
+  options?: YouTubeLifecycleHubOptions,
+): YouTubeLifecycleHub {
+  const targetWindow = options?.targetWindow ?? (typeof window !== 'undefined' ? window : null);
+  const doc = options?.doc ?? (typeof document !== 'undefined' ? document : null);
+  const getUrl =
+    options?.getUrl ??
+    (() => targetWindow?.location?.href ?? (typeof window !== 'undefined' ? window.location.href : ''));
+
+  const listeners = new Set<YouTubeLifecycleListener>();
+  let destroyed = false;
+
+  const getSnapshot = (): YouTubePageSnapshot => {
+    const url = getUrl();
+    return {
+      url,
+      pageType: detectPageType(url),
+      videoId: extractVideoId(url),
+      isShort: isShortsUrl(url),
+      video: doc ? getVideoElement(doc) : null,
+      player: doc ? getPlayerElement(doc) : null,
+      metadata: doc
+        ? extractWatchMetadata(doc)
+        : { title: 'Untitled Video', channelName: 'Unknown Channel', channelId: '', channelUrl: '' },
+    };
+  };
+
+  const notify = (reason: YouTubeNavReason): void => {
+    if (destroyed || listeners.size === 0) return;
+    const snapshot = getSnapshot();
+    for (const listener of listeners) {
+      try {
+        listener(snapshot, reason);
+      } catch {
+        // Isolate subscriber errors
+      }
+    }
+  };
+
+  const onNavigateFinish = (): void => notify('yt-navigate-finish');
+  const onPageDataUpdated = (): void => notify('yt-page-data-updated');
+  const onPopState = (): void => notify('popstate');
+
+  targetWindow?.addEventListener('yt-navigate-finish', onNavigateFinish);
+  targetWindow?.addEventListener('yt-page-data-updated', onPageDataUpdated);
+  targetWindow?.addEventListener('popstate', onPopState);
+
+  return {
+    getSnapshot,
+    subscribe(listener) {
+      if (destroyed) return () => {};
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    refresh(reason = 'manual') {
+      notify(reason);
+    },
+    waitForVideoAndPlayer(timeoutMs = 6000) {
+      if (!doc) return Promise.resolve(null);
+      return waitForVideoAndPlayer({ root: doc, timeoutMs });
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      targetWindow?.removeEventListener('yt-navigate-finish', onNavigateFinish);
+      targetWindow?.removeEventListener('yt-page-data-updated', onPageDataUpdated);
+      targetWindow?.removeEventListener('popstate', onPopState);
+      listeners.clear();
+    },
   };
 }

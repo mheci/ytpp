@@ -1,11 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   clearChildren,
+  createOverlayHost,
   createShadowHost,
   el,
   isEditableTarget,
   sanitizeText,
   svgEl,
+  YTPP_OVERLAY_THEME_CSS,
 } from '../../src/shared/dom.js';
 
 describe('shared/dom', () => {
@@ -99,6 +101,32 @@ describe('shared/dom', () => {
     expect(isEditableTarget(textbox)).toBe(true);
     expect(isEditableTarget(button)).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
+  });
+
+  it('creates unified overlay hosts with shared theme tokens and pointer-events: none', () => {
+    const handle = createOverlayHost({
+      id: 'ytpp-unified-ov',
+      cssText: '.pill { color: var(--ytpp-ov-text); }',
+      parent: document.body,
+      reuse: true,
+    });
+    expect(handle.host.style.pointerEvents).toBe('none');
+    expect(handle.style.textContent).toContain('--ytpp-ov-accent: #d71921');
+    expect(handle.style.textContent).toContain('.pill { color: var(--ytpp-ov-text); }');
+    expect(YTPP_OVERLAY_THEME_CSS).toContain('--ytpp-ov-bg');
+
+    const reused = createOverlayHost({
+      id: 'ytpp-unified-ov',
+      cssText: '.pill { color: var(--ytpp-ov-text); }',
+      parent: document.body,
+      reuse: true,
+    });
+    expect(reused.host).toBe(handle.host);
+
+    handle.setCss('.updated { opacity: 1; }');
+    expect(handle.style.textContent).toContain('.updated { opacity: 1; }');
+    handle.destroy();
+    expect(document.getElementById('ytpp-unified-ov')).toBeNull();
   });
 
   it('sanitizes whitespace and enforces max length', () => {

@@ -7,7 +7,7 @@ export const ELEMENT_PICKER_HOST_ID = 'ytpp-element-picker-host';
 const YT_CUSTOM_TAG_PREFIXES = ['ytd-', 'ytm-', 'ytp-', 'tp-yt-', 'yt-', 'grid-shelf-', 'reel-', 'segmented-'] as const;
 
 /**
- * Generic Polymer/YouTube IDs repeated across hundreds of components — avoid using bare `#id`
+ * Generic Polymer/YouTube IDs repeated across hundreds of components - avoid using bare `#id`
  * unless scoped beneath a distinctive YouTube custom element.
  */
 const GENERIC_YT_IDS = new Set([
@@ -484,7 +484,7 @@ export interface ElementPickerOptions {
   onUndo?: (rule: CustomElementRule) => void | Promise<void>;
   /** Called when the picker is exited (Esc, Right-click, or Done button). */
   onStop?: () => void;
-  /** Whether to stop immediately after picking one element (default: false — allows multi-pick + undo). */
+  /** Whether to stop immediately after picking one element (default: false - allows multi-pick + undo). */
   exitAfterPick?: boolean;
   /** Document to attach to (defaults to global `document`). */
   doc?: Document;
@@ -666,26 +666,31 @@ export class ElementPicker {
       existing.remove();
     }
 
-    if (this.doc === document) {
-      this.shadowHost = createShadowHost(ELEMENT_PICKER_HOST_ID, PICKER_SHADOW_CSS, mountParent, 'open');
-    } else {
-      const host = this.doc.createElement('div');
-      host.id = ELEMENT_PICKER_HOST_ID;
-      host.setAttribute('data-ytpp-shadow-host', 'true');
-      const shadow = host.attachShadow({ mode: 'open' });
-      const style = this.doc.createElement('style');
-      style.textContent = PICKER_SHADOW_CSS;
-      shadow.appendChild(style);
-      mountParent.appendChild(host);
-      this.shadowHost = {
-        host,
-        shadow,
-        style,
-        destroy: () => host.remove(),
-      };
-    }
+    const shadowHost =
+      this.doc === document
+        ? createShadowHost(ELEMENT_PICKER_HOST_ID, PICKER_SHADOW_CSS, mountParent, 'open')
+        : (() => {
+            const host = this.doc.createElement('div');
+            host.id = ELEMENT_PICKER_HOST_ID;
+            host.setAttribute('data-ytpp-shadow-host', 'true');
+            const shadow = host.attachShadow({ mode: 'open' });
+            const style = this.doc.createElement('style');
+            style.textContent = PICKER_SHADOW_CSS;
+            shadow.appendChild(style);
+            mountParent.appendChild(host);
+            return {
+              host,
+              shadow,
+              style,
+              setCss: (css: string) => {
+                style.textContent = css;
+              },
+              destroy: () => host.remove(),
+            };
+          })();
 
-    const { host, shadow } = this.shadowHost;
+    this.shadowHost = shadowHost;
+    const { host, shadow } = shadowHost;
     host.style.setProperty('pointer-events', 'none', 'important');
 
     this.highlightBox = el('div', { className: 'ytpp-picker-highlight' });

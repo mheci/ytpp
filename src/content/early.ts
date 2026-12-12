@@ -1,23 +1,16 @@
 /**
  * YTPP Early Content Script (`run_at: "document_start"`).
- *
- * Ultra-lightweight, strict zero-footprint script performing a single `storage.local.get` IPC:
- * - When all features are OFF (v2.0.0 default) or master switch is OFF: injects ZERO `<style>`
- *   tags, writes ZERO `localStorage` keys (clearing any stale bridge key), and returns cleanly.
- * - When enabled: injects cached Element Controller CSS before first paint, syncs Quality/Codec/
- *   Playback Guards config into `localStorage` + `ytpp:qc-config`, applies `#ytpp-ambient-guard`
- *   if Ambient Mode blocking is enabled, and redirects Shorts if enabled.
+ * Delegates kill-switch, ambient guard, and cross-world bridge syncing to `@shared/bridge`.
  */
 
 import {
-  YT_AMBIENT_GUARD_CSS,
-  YTPP_AMBIENT_STYLE_ID,
-} from '@features/enhancer/playback-guards-core';
-import {
-  YTPP_BRIDGE_STORAGE_KEY,
-  YTPP_QC_CONFIG_EVENT,
-  serializeBridgeConfig,
-} from '@features/enhancer/quality-codec-core';
+  clearBridgeConfig,
+  isKillSwitched,
+  publishBridgeConfig,
+  removeStyleTag,
+  syncAmbientGuardStyle,
+  syncStyleTag,
+} from '@shared/bridge';
 import { getBrowser } from '@shared/browser';
 import type { CodecLockSettings, PlaybackGuardsSettings, QualityLockSettings } from '@shared/types';
 import { isShortsUrl, shortsToWatchUrl } from '@shared/youtube';
@@ -31,110 +24,11 @@ interface EarlyStoredSettings {
   elements?: { enabled?: boolean };
   enhancer?: {
     redirectShortsToWatch?: boolean;
+    disableAutoplay?: boolean;
     quality?: QualityLockSettings;
     codec?: CodecLockSettings;
     playbackGuards?: PlaybackGuardsSettings;
   };
-}
-
-function isKillSwitched(): boolean {
-  try {
-    const param = new URLSearchParams(window.location.search).get('ytpp');
-    if (param === 'off') {
-      window.sessionStorage.setItem('ytpp_disabled', '1');
-      return true;
-    }
-    if (param === 'on') {
-      window.sessionStorage.removeItem('ytpp_disabled');
-      return false;
-    }
-    return window.sessionStorage.getItem('ytpp_disabled') === '1';
-  } catch {
-    return false;
-  }
-}
-
-function injectOrUpdateStyle(id: string, dataAttr: string, css: string): void {
-  if (!css) return;
-  const existing = document.getElementById(id) as HTMLStyleElement | null;
-  if (existing) {
-    if (existing.textContent !== css) {
-      existing.textContent = css;
-    }
-    return;
-  }
-  const styleEl = document.createElement('style');
-  styleEl.id = id;
-  styleEl.setAttribute('data-ytpp', dataAttr);
-  styleEl.textContent = css;
-  const target = document.documentElement ?? document.head;
-  if (target) {
-    target.appendChild(styleEl);
-  }
-}
-
-function removeStyle(id: string): void {
-  const existing = document.getElementById(id);
-  if (existing && existing.parentNode) {
-    existing.parentNode.removeChild(existing);
-  }
-}
-
-function hasAnyMainWorldFeatureActive(
-  quality: QualityLockSettings | undefined,
-  codec: CodecLockSettings | undefined,
-  guards: PlaybackGuardsSettings | undefined,
-): boolean {
-  return Boolean(
-    quality?.enabled ||
-      codec?.enabled ||
-      guards?.disableStableVolume ||
-      guards?.disableAmbientMode ||
-      guards?.disableVoiceBoost ||
-      guards?.blockAutoDubbed,
-  );
-}
-
-function syncEarlyBridge(
-  quality: QualityLockSettings | undefined,
-  codec: CodecLockSettings | undefined,
-  guards: PlaybackGuardsSettings | undefined,
-): void {
-  if (guards?.disableAmbientMode === true) {
-    injectOrUpdateStyle(YTPP_AMBIENT_STYLE_ID, 'ambient-guard', YT_AMBIENT_GUARD_CSS);
-  } else {
-    removeStyle(YTPP_AMBIENT_STYLE_ID);
-  }
-
-  if (!hasAnyMainWorldFeatureActive(quality, codec, guards)) {
-    try {
-      window.localStorage.removeItem(YTPP_BRIDGE_STORAGE_KEY);
-    } catch {
-      // Ignore storage restrictions
-    }
-    return;
-  }
-
-  if (!quality || !codec) return;
-  try {
-    const serialized = serializeBridgeConfig({
-      version: 1,
-      quality,
-      codec,
-      playbackGuards: guards ?? {
-        disableStableVolume: false,
-        disableAmbientMode: false,
-        disableVoiceBoost: false,
-        blockAutoDubbed: false,
-        showGuardToast: true,
-      },
-      resolvedTargetQuality: quality.targetQuality,
-    });
-    window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serialized);
-    window.dispatchEvent(new CustomEvent(YTPP_QC_CONFIG_EVENT, { detail: serialized }));
-  } catch {
-    // Ignore storage/event restrictions in sandboxed frames
-  }
 }
 
 async function bootstrapEarly(): Promise<void> {
@@ -147,15 +41,10 @@ async function bootstrapEarly(): Promise<void> {
     const data = await api.storage.local.get([COMPILED_CSS_KEY, SETTINGS_KEY]);
     const settings = data[SETTINGS_KEY] as EarlyStoredSettings | undefined;
 
-    // Master switch OFF or fresh v2.0.0 install with no settings saved yet -> strict zero footprint
     if (!settings || settings.enabled === false) {
-      removeStyle(ELEMENT_STYLE_ID);
-      removeStyle(YTPP_AMBIENT_STYLE_ID);
-      try {
-        window.localStorage.removeItem(YTPP_BRIDGE_STORAGE_KEY);
-      } catch {
-        // Ignore storage restrictions
-      }
+      removeStyleTag(ELEMENT_STYLE_ID);
+      syncAmbientGuardStyle(false);
+      clearBridgeConfig();
       return;
     }
 
@@ -167,11 +56,12 @@ async function bootstrapEarly(): Promise<void> {
       }
     }
 
-    syncEarlyBridge(
-      settings.enhancer?.quality,
-      settings.enhancer?.codec,
-      settings.enhancer?.playbackGuards,
-    );
+    publishBridgeConfig({
+      quality: settings.enhancer?.quality,
+      codec: settings.enhancer?.codec,
+      playbackGuards: settings.enhancer?.playbackGuards,
+      disableAutoplay: settings.enhancer?.disableAutoplay,
+    });
 
     const cachedCss = data[COMPILED_CSS_KEY];
     if (
@@ -179,9 +69,9 @@ async function bootstrapEarly(): Promise<void> {
       typeof cachedCss === 'string' &&
       cachedCss.length > 0
     ) {
-      injectOrUpdateStyle(ELEMENT_STYLE_ID, 'element-controller', cachedCss);
+      syncStyleTag(ELEMENT_STYLE_ID, 'element-controller', cachedCss);
     } else {
-      removeStyle(ELEMENT_STYLE_ID);
+      removeStyleTag(ELEMENT_STYLE_ID);
     }
   } catch {
     // Never block page load if extension storage is temporarily unavailable

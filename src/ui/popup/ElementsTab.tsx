@@ -236,7 +236,7 @@ export function ElementsTab({
         )}
         {filteredRules.length > 60 ? (
           <div style={{ textAlign: 'center', fontSize: '11px', color: 'var(--ytpp-text-muted)', padding: '6px 0' }}>
-            Showing 60 of {filteredRules.length} matches — narrow your search or open Full Dashboard.
+            Showing 60 of {filteredRules.length} matches - narrow your search or open Full Dashboard.
           </div>
         ) : null}
       </div>

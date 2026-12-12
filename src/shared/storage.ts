@@ -426,7 +426,7 @@ export function deepMergeSettings(input: unknown, base?: YTPPSettings): YTPPSett
       boostPercent: clampNumber(
         rawAudio.boostPercent,
         defaults.enhancer.audio.boostPercent,
-        100,
+        0,
         300,
       ),
       nightMode: asBool(rawAudio.nightMode, defaults.enhancer.audio.nightMode),
@@ -747,4 +747,156 @@ export async function saveSponsorBlockStats(stats: SponsorBlockStats): Promise<v
   const api = getBrowser();
   if (!api?.storage?.local) return;
   await api.storage.local.set({ [YTPP_SB_STATS_KEY]: stats });
+}
+
+/**
+ * Deep clone helper using structuredClone with JSON fallback.
+ */
+export function cloneValue<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Master-switch zero-footprint projection.
+ * When `settings.enabled` is false, returns an all-disabled projection preserving only UI theme.
+ */
+export function resolveEffectiveSettings(raw: YTPPSettings): YTPPSettings {
+  if (raw.enabled) {
+    return raw;
+  }
+  const off = createDefaultSettings();
+  return {
+    ...off,
+    enabled: false,
+    uiTheme: raw.uiTheme,
+  };
+}
+
+/**
+ * Single authoritative check for whether every user-facing feature in YTPP is OFF/neutral.
+ */
+export function areAllFeaturesOff(settings: YTPPSettings): boolean {
+  const e = settings.enhancer;
+  const g = e.playbackGuards;
+  const q = e.playbackQol;
+  return !(
+    settings.history.enabled ||
+    settings.sponsorBlock.enabled ||
+    settings.elements.enabled ||
+    settings.feedFilters.enabled ||
+    e.quality.enabled ||
+    e.codec.enabled ||
+    e.ryd.enabled ||
+    e.wheelControls.enabled ||
+    e.linkCleaner.enabled ||
+    e.speed.enabled ||
+    e.playerControls.enabled ||
+    e.audio.boostPercent !== 100 ||
+    e.audio.nightMode ||
+    e.audio.monoDownmix ||
+    g.disableStableVolume ||
+    g.disableAmbientMode ||
+    g.disableVoiceBoost ||
+    g.blockAutoDubbed ||
+    e.redirectShortsToWatch ||
+    e.autoTheaterMode ||
+    e.disableAutoplay ||
+    e.singleActiveVideoTab ||
+    e.showRemainingTime ||
+    e.commandPaletteEnabled ||
+    e.keyboardShortcutsEnabled ||
+    e.abLoopEnabled ||
+    e.bookmarksEnabled ||
+    e.declickbait.normalizeTitles ||
+    e.declickbait.replaceThumbnails ||
+    q.autoConfirmContinueWatching ||
+    q.pauseAutoRewindSec > 0 ||
+    q.autoExitFullscreenOnEnd ||
+    q.autoPauseOnTabHide ||
+    q.channelDefaultTab !== 'none' ||
+    q.enableFrameStepper
+  );
+}
+
+/**
+ * Injectable storage seam: `browser.storage.local` in production, in-memory in tests.
+ */
+export interface StorageAdapter {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown): Promise<void>;
+  subscribe(key: string, listener: (next: unknown, prev?: unknown) => void): () => void;
+}
+
+export function createMemoryStorageAdapter(initial?: Record<string, unknown>): StorageAdapter {
+  const store = new Map<string, unknown>(Object.entries(initial ?? {}));
+  const listeners = new Map<string, Set<(next: unknown, prev?: unknown) => void>>();
+  return {
+    async get(key) {
+      return store.has(key) ? cloneValue(store.get(key)) : undefined;
+    },
+    async set(key, value) {
+      const prev = store.has(key) ? cloneValue(store.get(key)) : undefined;
+      const cloned = cloneValue(value);
+      store.set(key, cloned);
+      const set = listeners.get(key);
+      if (set) {
+        for (const fn of set) fn(cloneValue(cloned), prev);
+      }
+    },
+    subscribe(key, listener) {
+      let set = listeners.get(key);
+      if (!set) {
+        set = new Set();
+        listeners.set(key, set);
+      }
+      set.add(listener);
+      return () => {
+        set?.delete(listener);
+      };
+    },
+  };
+}
+
+export interface SettingsStore {
+  load(): Promise<YTPPSettings>;
+  save(settings: YTPPSettings): Promise<YTPPSettings>;
+  update(patch: DeepPartial<YTPPSettings>): Promise<YTPPSettings>;
+  reset(): Promise<YTPPSettings>;
+  subscribe(listener: (next: YTPPSettings, prev?: YTPPSettings) => void): () => void;
+}
+
+export function createSettingsStore(adapter: StorageAdapter): SettingsStore {
+  return {
+    async load() {
+      const raw = await adapter.get(YTPP_SETTINGS_KEY);
+      return deepMergeSettings(raw);
+    },
+    async save(settings) {
+      const normalized = deepMergeSettings(settings);
+      await adapter.set(YTPP_SETTINGS_KEY, normalized);
+      return normalized;
+    },
+    async update(patch) {
+      const current = await this.load();
+      const merged = deepMergeSettings(patch, current);
+      await adapter.set(YTPP_SETTINGS_KEY, merged);
+      return merged;
+    },
+    async reset() {
+      const fresh = createDefaultSettings();
+      await adapter.set(YTPP_SETTINGS_KEY, fresh);
+      return fresh;
+    },
+    subscribe(listener) {
+      return adapter.subscribe(YTPP_SETTINGS_KEY, (nextRaw, prevRaw) => {
+        listener(
+          deepMergeSettings(nextRaw),
+          prevRaw !== undefined ? deepMergeSettings(prevRaw) : undefined,
+        );
+      });
+    },
+  };
 }

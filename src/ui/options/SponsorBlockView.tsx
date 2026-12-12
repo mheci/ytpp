@@ -404,7 +404,7 @@ export function SponsorBlockView({
           </div>
           <p class="ytpp-toggle-desc" style={{ margin: '0 0 10px' }}>
             Used only when submitting or voting on SponsorBlock segments. Keep your Private User ID
-            secret — import an existing SponsorBlock ID if you already have one.
+            secret - import an existing SponsorBlock ID if you already have one.
           </p>
 
           <div class="ytpp-field" style={{ marginBottom: '10px' }}>

@@ -7,7 +7,7 @@ import {
   validateCustomSelector,
 } from '@features/elements/index.js';
 
-describe('validateCustomSelector — Security & Syntax', () => {
+describe('validateCustomSelector - Security & Syntax', () => {
   it('accepts valid standard and YouTube custom-element CSS selectors', () => {
     const validSelectors = [
       'ytd-reel-shelf-renderer',

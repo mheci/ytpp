@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YTPP v2.1 — Nothing (YT) Full-Page Dashboard (Pure OLED / Chalk, 20px)
+   YTPP v2.1 - Nothing (YT) Full-Page Dashboard (Pure OLED / Chalk, 20px)
    ========================================================================== */
 
 body.ytpp-options-body {
@@ -13,7 +13,7 @@ body.ytpp-options-body {
   min-height: 100vh;
 }
 
-/* Sidebar — stark monochrome with capsule navigation */
+/* Sidebar - stark monochrome with capsule navigation */
 .ytpp-sidebar {
   position: sticky;
   top: 0;
@@ -459,7 +459,7 @@ body.ytpp-options-body {
   cursor: pointer;
 }
 
-/* Element Controller Presets — symmetrical 3-column grid (6 built-in = 2 full rows) */
+/* Element Controller Presets - symmetrical 3-column grid (6 built-in = 2 full rows) */
 .ytpp-preset-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
