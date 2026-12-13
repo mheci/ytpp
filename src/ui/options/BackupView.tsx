@@ -327,7 +327,7 @@ export function BackupView({
         </div>
       </section>
 
-      <section class="ytpp-card ytpp-card-pad ytpp-nothing-hero-card" aria-label="About YTPP Nothing (YT)">
+      <section class="ytpp-card ytpp-card-pad ytpp-nothing-hero-card" aria-label="About YTPP">
         <div class="ytpp-nothing-hero-dots ytpp-dot-matrix" aria-hidden="true" />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '10px', position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -335,7 +335,7 @@ export function BackupView({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
                 <strong class="ytpp-mono" style={{ fontSize: '15px', letterSpacing: '0.04em' }}>
-                  YTPP - Nothing (YT)
+                  YTPP
                 </strong>
                 <span class="ytpp-nothing-pill">
                   <span class="ytpp-red-dot" aria-hidden="true" />

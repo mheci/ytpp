@@ -27,7 +27,7 @@ describe('manifest', () => {
     const manifest = buildManifest({ version: '2.2.0', amoChannel: 'unlisted' });
 
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.name).toBe('YTPP - Nothing (YT)');
+    expect(manifest.name).toBe('YTPP');
     expect(manifest.short_name).toBe('YTPP');
     expect(manifest.homepage_url).toBe(YTPP_HOMEPAGE_URL);
     expect(manifest.version).toBe('2.2.0');

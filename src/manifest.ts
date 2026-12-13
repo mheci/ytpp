@@ -82,7 +82,7 @@ export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Man
 
   return {
     manifest_version: 3,
-    name: 'YTPP - Nothing (YT)',
+    name: 'YTPP',
     short_name: 'YTPP',
     version,
     description:
@@ -96,7 +96,7 @@ export function buildManifest(options: ManifestBuildOptions = {}): FirefoxMV3Man
       '128': 'icons/icon-128.png',
     },
     action: {
-      default_title: 'YTPP - Nothing (YT)',
+      default_title: 'YTPP',
       default_popup: 'popup.html',
       default_icon: {
         '16': 'icons/icon-16.png',

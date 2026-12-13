@@ -416,7 +416,7 @@ describe('OptionsApp Dashboard UI (v2.2.0 Nothing YT)', () => {
     // Verify Backup & Privacy v2.2.0 Nothing (YT) + Turn Off All Features button
     clickNav('Backup & Privacy');
     await flushUi();
-    expect(container.textContent).toContain('YTPP - Nothing (YT)');
+    expect(container.textContent).toContain('YTPP');
     expect(container.textContent).toContain('v2.2.0');
     expect(container.querySelector('a[href="https://github.com/mheci/ytpp"]')).toBeTruthy();
     expect(container.textContent).toContain('Turn Off All Features');
