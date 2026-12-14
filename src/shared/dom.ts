@@ -127,6 +127,76 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   return node;
 }
 
+/**
+ * Attribute-bag DOM element helper (zero innerHTML). Accepts flat HTML attributes
+ * alongside `className` and `textContent`.
+ */
+export function domEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs?: Record<string, string | boolean | number | undefined>,
+  children?: Array<Node | string | null | undefined>,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === undefined || value === false) continue;
+      if (value === true) {
+        node.setAttribute(key, '');
+      } else if (key === 'className') {
+        node.className = String(value);
+      } else if (key === 'textContent') {
+        node.textContent = String(value);
+      } else {
+        node.setAttribute(key, String(value));
+      }
+    }
+  }
+  if (children) {
+    for (const child of children) {
+      if (child === null || child === undefined) continue;
+      if (typeof child === 'string') {
+        node.appendChild(document.createTextNode(child));
+      } else {
+        node.appendChild(child);
+      }
+    }
+  }
+  return node;
+}
+
+export function createSvgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs?: Record<string, string | number | undefined>,
+  children?: Array<SVGElement | null | undefined>,
+): SVGElementTagNameMap[K] {
+  return svgEl(tag, attrs, ...(children ?? []));
+}
+
+export function isYouTubeDarkTheme(): boolean {
+  if (typeof document === 'undefined') return true;
+  if (document.documentElement.hasAttribute('dark')) return true;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  return true;
+}
+
+export function createShadowOverlay(
+  id: string,
+  cssText: string,
+  parent?: HTMLElement,
+): { host: HTMLDivElement; shadow: ShadowRoot } {
+  const { host, shadow } = createOverlayHost({
+    id,
+    cssText,
+    parent,
+    reuse: true,
+    pointerEvents: 'none',
+    includeThemeTokens: true,
+  });
+  return { host, shadow };
+}
+
 export interface CreateElOptions {
   readonly className?: string;
   readonly id?: string;

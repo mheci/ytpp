@@ -4,7 +4,12 @@
  */
 
 import { showEnhancerToast } from './toast';
-import { extractVideoIdFromUrl, findPrimaryVideo } from './utils';
+import {
+  createYouTubeLifecycleHub,
+  extractVideoIdLoose as extractVideoIdFromUrl,
+  getVideoElement as findPrimaryVideo,
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
 
 export type ChannelDefaultTab = 'none' | 'videos' | 'shorts' | 'streams' | 'playlists';
 
@@ -163,6 +168,9 @@ export class NavigationController {
   private redirectedChannelBase: string | null = null;
   private prefRetryTimer: number | null = null;
   private listening = false;
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
 
   private readonly onNavigateStart = (): void => {
     if (this.checkAndRedirectShorts()) return;
@@ -177,11 +185,6 @@ export class NavigationController {
     this.schedulePreferenceRetry();
   };
 
-  private readonly onPopState = (): void => {
-    if (this.checkAndRedirectShorts()) return;
-    this.checkAndRedirectChannelLanding();
-  };
-
   private readonly onVideoPlay = (): void => {
     if (!this.config.singleActiveVideoTab) return;
     const videoId =
@@ -189,9 +192,15 @@ export class NavigationController {
     this.hooks.onNotifyTabPlaying?.(videoId);
   };
 
-  constructor(config: NavigationConfig, hooks: NavigationHooks = {}) {
+  constructor(
+    config: NavigationConfig,
+    hooks: NavigationHooks = {},
+    lifecycleHub?: YouTubeLifecycleHub,
+  ) {
     this.config = { ...config };
     this.hooks = hooks;
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private isAnyFeatureActive(): boolean {
@@ -209,13 +218,18 @@ export class NavigationController {
     const needed = this.isAnyFeatureActive();
     if (needed && !this.listening) {
       window.addEventListener('yt-navigate-start', this.onNavigateStart);
-      window.addEventListener('yt-navigate-finish', this.onNavigateFinish);
-      window.addEventListener('popstate', this.onPopState);
+      this.unsubscribeNav = this.lifecycleHub.subscribe((_snap, reason) => {
+        if (reason === 'popstate') {
+          this.onNavigateStart();
+        } else if (reason === 'yt-navigate-finish') {
+          this.onNavigateFinish();
+        }
+      });
       this.listening = true;
     } else if (!needed && this.listening) {
       window.removeEventListener('yt-navigate-start', this.onNavigateStart);
-      window.removeEventListener('yt-navigate-finish', this.onNavigateFinish);
-      window.removeEventListener('popstate', this.onPopState);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
     }
   }
@@ -391,11 +405,16 @@ export class NavigationController {
       window.clearTimeout(this.prefRetryTimer);
       this.prefRetryTimer = null;
     }
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('yt-navigate-start', this.onNavigateStart);
-      window.removeEventListener('yt-navigate-finish', this.onNavigateFinish);
-      window.removeEventListener('popstate', this.onPopState);
+    if (this.listening) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('yt-navigate-start', this.onNavigateStart);
+      }
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.detachVideo();
   }

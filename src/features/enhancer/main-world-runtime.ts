@@ -12,9 +12,18 @@
 
 import {
   DEFAULT_PLAYBACK_GUARDS_LOCAL,
-  YTPP_AMBIENT_STYLE_ID,
-  YTPP_GUARD_EVENT,
-  YT_AMBIENT_GUARD_CSS,
+  createDomCrossWorldTransport,
+  emitBridgeGuardNotification,
+  hasAnyMainWorldFeatureActive,
+  readBridgeConfig,
+  subscribeBridgeConfig,
+  subscribeBridgeMediaQueries,
+  syncAmbientGuardStyle,
+  type CrossWorldTransport,
+  type GuardNotificationPayload,
+  type QualityCodecBridgeConfig,
+} from '@shared/bridge';
+import {
   applyYtAutonavStorageGuard,
   applyYtPlayerStorageGuards,
   extractTrackMetadata,
@@ -22,17 +31,10 @@ import {
   isDisabledUserPrefValue,
   matchesGuardMenuItem,
   selectPreferredAudioTrack,
-  type GuardNotificationPayload,
   type PlaybackGuardsSettings,
 } from './playback-guards-core';
 import {
-  YTPP_BRIDGE_STORAGE_KEY,
-  YTPP_QC_CONFIG_EVENT,
-  YTPP_QC_MEDIA_INFO_EVENT,
-  YTPP_QC_QUERY_MEDIA_EVENT,
-  hasAnyBridgeFeatureEnabled,
   normalizeQualityLevel,
-  parseBridgeConfig,
   parsePlayerMediaInfo,
   resolveCodecBlocks,
   selectBestQualityLevel,
@@ -42,7 +44,6 @@ import {
   type CodecLockSettings,
   type MediaDecodingConfigurationLike,
   type PlayerQualityDataItem,
-  type QualityCodecBridgeConfig,
   type QualityLockSettings,
   type VideoQualityLevel,
 } from './quality-codec-core';
@@ -106,15 +107,6 @@ const DEFAULT_QUALITY_SETTINGS: QualityLockSettings = {
 
 const INIT_FLAG = '__ytppMainWorldQcBridgeInitialized';
 
-function readInitialConfig(): QualityCodecBridgeConfig | null {
-  try {
-    const raw = window.localStorage.getItem(YTPP_BRIDGE_STORAGE_KEY);
-    return parseBridgeConfig(raw);
-  } catch {
-    return null;
-  }
-}
-
 function getCurrentVideoId(player: YouTubeMoviePlayerLike | null): string | null {
   try {
     const data = player?.getVideoData?.();
@@ -147,6 +139,7 @@ function findMoviePlayer(): YouTubeMoviePlayerLike | null {
  */
 export function initMainWorldQualityCodecBridge(options?: {
   forceReinit?: boolean;
+  transport?: CrossWorldTransport;
 }): MainWorldBridgeHandle {
   const win = window as unknown as Record<string, unknown>;
   if (!options?.forceReinit && win[INIT_FLAG]) {
@@ -154,7 +147,8 @@ export function initMainWorldQualityCodecBridge(options?: {
     return existing;
   }
 
-  let config: QualityCodecBridgeConfig | null = readInitialConfig();
+  const transport = options?.transport ?? createDomCrossWorldTransport();
+  let config: QualityCodecBridgeConfig | null = readBridgeConfig(transport);
   let attachedPlayer: YouTubeMoviePlayerLike | null = null;
   let currentVideoId: string | null = null;
   let manualOverrideActive = false;
@@ -185,32 +179,17 @@ export function initMainWorldQualityCodecBridge(options?: {
 
   const isAnyMainFeatureActive = (): boolean => {
     if (!config) return false;
-    return hasAnyBridgeFeatureEnabled(
-      config.quality,
-      config.codec,
-      getGuardsConfig(),
-      isDisableAutoplayEnabled(),
-    );
+    return hasAnyMainWorldFeatureActive({
+      quality: config.quality,
+      codec: config.codec,
+      playbackGuards: getGuardsConfig(),
+      disableAutoplay: isDisableAutoplayEnabled(),
+    });
   };
 
   // -------------------------------------------------------------------------
   // 0. Pre-boot Playback Guards (localStorage + instant Ambient Mode CSS)
   // -------------------------------------------------------------------------
-  const syncAmbientGuardStyle = (disableAmbientMode: boolean): void => {
-    if (typeof document === 'undefined') return;
-    const existing = document.getElementById(YTPP_AMBIENT_STYLE_ID);
-    if (disableAmbientMode) {
-      if (!existing) {
-        const style = document.createElement('style');
-        style.id = YTPP_AMBIENT_STYLE_ID;
-        style.textContent = YT_AMBIENT_GUARD_CSS;
-        (document.head ?? document.documentElement)?.appendChild(style);
-      }
-    } else if (existing) {
-      existing.remove();
-    }
-  };
-
   const applyPreBootGuards = (): void => {
     const guards = getGuardsConfig();
     const disableAutoplay = isDisableAutoplayEnabled();
@@ -336,15 +315,7 @@ export function initMainWorldQualityCodecBridge(options?: {
   };
 
   const dispatchGuardEvent = (payload: GuardNotificationPayload): void => {
-    try {
-      window.dispatchEvent(
-        new CustomEvent(YTPP_GUARD_EVENT, {
-          detail: JSON.stringify(payload),
-        }),
-      );
-    } catch {
-      // ignore
-    }
+    emitBridgeGuardNotification(payload, transport);
   };
 
   const stopAmbientObserver = (): void => {
@@ -926,12 +897,7 @@ export function initMainWorldQualityCodecBridge(options?: {
     };
   };
 
-  const onConfigEvent = (event: Event): void => {
-    const detail = (event as CustomEvent<unknown>).detail;
-    const raw = typeof detail === 'string' ? detail : null;
-    const validated = parseBridgeConfig(raw);
-    if (!validated) return;
-
+  const onConfigUpdate = (validated: QualityCodecBridgeConfig): void => {
     const prevTarget = config?.resolvedTargetQuality;
     const prevEnabled = config?.quality.enabled;
     const prevAutoDub = config?.playbackGuards?.blockAutoDubbed;
@@ -976,18 +942,6 @@ export function initMainWorldQualityCodecBridge(options?: {
     }
   };
 
-  const onQueryMediaEvent = (event: Event): void => {
-    const rawDetail = (event as CustomEvent<unknown>).detail;
-    const requestId = typeof rawDetail === 'string' ? rawDetail : undefined;
-    const info = getMediaInfo();
-
-    window.dispatchEvent(
-      new CustomEvent(YTPP_QC_MEDIA_INFO_EVENT, {
-        detail: JSON.stringify({ requestId, info }),
-      }),
-    );
-  };
-
   const onDomReady = (): void => {
     if (!isAnyMainFeatureActive()) return;
     attachPlayerListeners();
@@ -999,8 +953,8 @@ export function initMainWorldQualityCodecBridge(options?: {
     }
   };
 
-  window.addEventListener(YTPP_QC_CONFIG_EVENT, onConfigEvent);
-  window.addEventListener(YTPP_QC_QUERY_MEDIA_EVENT, onQueryMediaEvent);
+  const unsubscribeConfig = subscribeBridgeConfig(onConfigUpdate, transport);
+  const unsubscribeMediaQueries = subscribeBridgeMediaQueries(getMediaInfo, transport);
   window.addEventListener('yt-navigate-finish', onNavigate);
   window.addEventListener('yt-page-data-updated', onNavigate);
   document.addEventListener('click', onDocumentClick, true);
@@ -1022,8 +976,8 @@ export function initMainWorldQualityCodecBridge(options?: {
       stopAmbientObserver();
       detachPlayerListeners();
       syncAmbientGuardStyle(false);
-      window.removeEventListener(YTPP_QC_CONFIG_EVENT, onConfigEvent);
-      window.removeEventListener(YTPP_QC_QUERY_MEDIA_EVENT, onQueryMediaEvent);
+      unsubscribeConfig();
+      unsubscribeMediaQueries();
       window.removeEventListener('yt-navigate-finish', onNavigate);
       window.removeEventListener('yt-page-data-updated', onNavigate);
       document.removeEventListener('click', onDocumentClick, true);

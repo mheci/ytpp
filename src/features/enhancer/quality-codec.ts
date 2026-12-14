@@ -8,32 +8,37 @@
 
 import {
   DEFAULT_PLAYBACK_GUARDS_LOCAL,
-  YTPP_GUARD_EVENT,
+  createDomCrossWorldTransport,
+  hasAnyMainWorldFeatureActive,
+  publishBridgeConfig,
+  queryBridgeMediaInfo,
+  subscribeBridgeGuardNotifications,
+  type CrossWorldTransport,
   type GuardNotificationPayload,
-  type PlaybackGuardsSettings,
-} from './playback-guards-core';
+} from '@shared/bridge';
 import {
-  YTPP_BRIDGE_STORAGE_KEY,
-  YTPP_QC_CONFIG_EVENT,
-  YTPP_QC_MEDIA_INFO_EVENT,
-  YTPP_QC_QUERY_MEDIA_EVENT,
-  hasAnyBridgeFeatureEnabled,
+  createYouTubeLifecycleHub,
+  extractCurrentChannelId,
+  getVideoElement as findPrimaryVideo,
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
+import type { PlaybackGuardsSettings } from './playback-guards-core';
+import {
   parsePlayerMediaInfo,
   resolveTargetQualityForChannel,
-  serializeBridgeConfig,
   type ActiveMediaStreamInfo,
   type CodecLockSettings,
-  type QualityCodecBridgeConfig,
   type QualityLockSettings,
 } from './quality-codec-core';
 import { showEnhancerToast } from './toast';
-import { extractCurrentChannelId, findPrimaryVideo } from './utils';
 
 export interface QualityCodecControllerConfig {
   quality: QualityLockSettings;
   codec: CodecLockSettings;
   playbackGuards?: PlaybackGuardsSettings;
   disableAutoplay?: boolean;
+  transport?: CrossWorldTransport;
+  lifecycleHub?: YouTubeLifecycleHub;
 }
 
 export class QualityCodecController {
@@ -41,12 +46,16 @@ export class QualityCodecController {
   private codec: CodecLockSettings;
   private playbackGuards: PlaybackGuardsSettings;
   private disableAutoplay: boolean;
+  private readonly transport: CrossWorldTransport;
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
   private lastMediaInfo: ActiveMediaStreamInfo | null = null;
   private channelRetryTimer: number | null = null;
-  private requestCounter = 0;
   private destroyed = false;
   private listening = false;
   private hasSyncedActiveConfig = false;
+  private unsubscribeNav: (() => void) | null = null;
+  private unsubscribeGuard: (() => void) | null = null;
   private pendingQueryCleanups = new Set<() => void>();
 
   private readonly onNavigate = (): void => {
@@ -55,21 +64,14 @@ export class QualityCodecController {
     void this.queryMediaInfo(250);
   };
 
-  private readonly onGuardEvent = (event: Event): void => {
+  private readonly onGuardNotification = (payload: GuardNotificationPayload): void => {
     if (!this.playbackGuards.showGuardToast) return;
-    const raw = (event as CustomEvent<unknown>).detail;
-    if (typeof raw !== 'string') return;
-    try {
-      const payload = JSON.parse(raw) as GuardNotificationPayload;
-      if (payload?.kind === 'auto-dubbed-switched') {
-        const targetLabel = payload.toTrackName ? ` (${payload.toTrackName})` : '';
-        showEnhancerToast(
-          `Switched from Auto-Dubbed to Original audio${targetLabel}`,
-          'success',
-        );
-      }
-    } catch {
-      // Ignore malformed page events
+    if (payload.kind === 'auto-dubbed-switched') {
+      const targetLabel = payload.toTrackName ? ` (${payload.toTrackName})` : '';
+      showEnhancerToast(
+        `Switched from Auto-Dubbed to Original audio${targetLabel}`,
+        'success',
+      );
     }
   };
 
@@ -80,29 +82,34 @@ export class QualityCodecController {
       ? { ...config.playbackGuards }
       : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
     this.disableAutoplay = Boolean(config.disableAutoplay);
+    this.transport = config.transport ?? createDomCrossWorldTransport();
+    this.ownsLifecycleHub = !config.lifecycleHub;
+    this.lifecycleHub = config.lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private isAnyFeatureActive(): boolean {
-    return hasAnyBridgeFeatureEnabled(
-      this.quality,
-      this.codec,
-      this.playbackGuards,
-      this.disableAutoplay,
-    );
+    return hasAnyMainWorldFeatureActive({
+      quality: this.quality,
+      codec: this.codec,
+      playbackGuards: this.playbackGuards,
+      disableAutoplay: this.disableAutoplay,
+    });
   }
 
   private syncListeners(): void {
-    if (typeof window === 'undefined') return;
     const needed = this.isAnyFeatureActive();
     if (needed && !this.listening) {
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
-      window.addEventListener('yt-page-data-updated', this.onNavigate);
-      window.addEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
+      this.unsubscribeGuard = subscribeBridgeGuardNotifications(
+        this.onGuardNotification,
+        this.transport,
+      );
       this.listening = true;
     } else if (!needed && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
-      window.removeEventListener('yt-page-data-updated', this.onNavigate);
-      window.removeEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
+      this.unsubscribeGuard?.();
+      this.unsubscribeGuard = null;
       this.listening = false;
     }
   }
@@ -153,128 +160,51 @@ export class QualityCodecController {
   }
 
   /**
-   * Write validated bridge config to `localStorage` and dispatch live `ytpp:qc-config`
-   * event using a primitive JSON string (100% Firefox Xray-vision safe).
-   * When all bridge features are OFF, removes any stale `localStorage` key and avoids writing.
+   * Publish validated bridge config via the shared CrossWorldTransport seam.
+   * When all bridge features are OFF, removes any stale key and only notifies MAIN
+   * world if an active config was previously synced.
    */
   public syncToMainWorld(): void {
-    if (typeof window === 'undefined') return;
-
     const active = this.isAnyFeatureActive();
-    if (!active) {
-      try {
-        if (window.localStorage?.getItem(YTPP_BRIDGE_STORAGE_KEY) !== null) {
-          window.localStorage.removeItem(YTPP_BRIDGE_STORAGE_KEY);
-        }
-      } catch {
-        // Ignore storage exceptions
-      }
-      if (!this.hasSyncedActiveConfig) {
-        return;
-      }
-      this.hasSyncedActiveConfig = false;
-    } else {
-      this.hasSyncedActiveConfig = true;
-    }
+    const notifyWhenInactive = !active && this.hasSyncedActiveConfig;
+    this.hasSyncedActiveConfig = active;
 
     const channelId = extractCurrentChannelId();
     const resolvedTargetQuality = resolveTargetQualityForChannel(this.quality, channelId);
 
-    const bridgeConfig: QualityCodecBridgeConfig = {
-      version: 1,
-      quality: this.cloneQuality(this.quality),
-      codec: { ...this.codec },
-      playbackGuards: { ...this.playbackGuards },
-      disableAutoplay: this.disableAutoplay,
-      resolvedTargetQuality,
-    };
-
-    const serialized = serializeBridgeConfig(bridgeConfig);
-    if (active) {
-      try {
-        window.localStorage.setItem(YTPP_BRIDGE_STORAGE_KEY, serialized);
-      } catch {
-        // Ignore storage quota or private-browsing exceptions
-      }
-    }
-
-    try {
-      window.dispatchEvent(
-        new CustomEvent(YTPP_QC_CONFIG_EVENT, {
-          detail: serialized,
-        }),
-      );
-    } catch {
-      // Ignore event dispatch errors in detached documents
-    }
+    publishBridgeConfig(
+      {
+        quality: this.cloneQuality(this.quality),
+        codec: { ...this.codec },
+        playbackGuards: { ...this.playbackGuards },
+        disableAutoplay: this.disableAutoplay,
+        resolvedTargetQuality,
+      },
+      this.transport,
+      { notifyWhenInactive, syncAmbientCss: false },
+    );
   }
 
   /**
    * Query live `ActiveMediaStreamInfo` from MAIN-world `#movie_player` bridge.
    * Falls back cleanly to `<video>` `videoWidth x videoHeight` if `#movie_player` isn't ready.
    */
-  public queryMediaInfo(timeoutMs = 220): Promise<ActiveMediaStreamInfo | null> {
-    if (this.destroyed || typeof window === 'undefined') {
-      return Promise.resolve(null);
+  public async queryMediaInfo(timeoutMs = 220): Promise<ActiveMediaStreamInfo | null> {
+    if (this.destroyed) {
+      return null;
     }
 
-    const reqId = `ytpp_qc_${++this.requestCounter}_${Date.now()}`;
-
-    return new Promise((resolve) => {
-      let settled = false;
-
-      const finish = (info: ActiveMediaStreamInfo | null): void => {
-        if (settled) return;
-        settled = true;
-        this.pendingQueryCleanups.delete(cancel);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener(YTPP_QC_MEDIA_INFO_EVENT, onResponse);
-          window.clearTimeout(timer);
-        }
-        if (info) {
-          this.lastMediaInfo = info;
-        }
-        resolve(info ?? (this.destroyed ? null : this.buildFallbackMediaInfo()));
-      };
-
-      const cancel = (): void => {
-        finish(null);
-      };
-
-      const onResponse = (event: Event): void => {
-        const raw = (event as CustomEvent<unknown>).detail;
-        if (typeof raw !== 'string') return;
-        try {
-          const parsed = JSON.parse(raw) as {
-            requestId?: string;
-            info?: ActiveMediaStreamInfo;
-          };
-          if (parsed.requestId && parsed.requestId !== reqId) return;
-          if (parsed.info && typeof parsed.info === 'object') {
-            finish(parsed.info);
-          }
-        } catch {
-          // Ignore malformed page events
-        }
-      };
-
-      const timer = window.setTimeout(() => {
-        finish(null);
-      }, timeoutMs);
-
-      this.pendingQueryCleanups.add(cancel);
-      window.addEventListener(YTPP_QC_MEDIA_INFO_EVENT, onResponse);
-
-      try {
-        window.dispatchEvent(
-          new CustomEvent(YTPP_QC_QUERY_MEDIA_EVENT, {
-            detail: reqId,
-          }),
-        );
-      } catch {
-        finish(null);
+    const { promise, cancel } = queryBridgeMediaInfo(this.transport, timeoutMs);
+    this.pendingQueryCleanups.add(cancel);
+    try {
+      const info = await promise;
+      if (info) {
+        this.lastMediaInfo = info;
       }
-    });
+      return info ?? (this.destroyed ? null : this.buildFallbackMediaInfo());
+    } finally {
+      this.pendingQueryCleanups.delete(cancel);
+    }
   }
 
   private buildFallbackMediaInfo(): ActiveMediaStreamInfo | null {
@@ -314,11 +244,15 @@ export class QualityCodecController {
       window.clearTimeout(this.channelRetryTimer);
       this.channelRetryTimer = null;
     }
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
-      window.removeEventListener('yt-page-data-updated', this.onNavigate);
-      window.removeEventListener(YTPP_GUARD_EVENT, this.onGuardEvent);
+    if (this.listening) {
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
+      this.unsubscribeGuard?.();
+      this.unsubscribeGuard = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
   }
 }

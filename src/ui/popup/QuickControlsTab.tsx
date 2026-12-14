@@ -2,6 +2,12 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { getAllPresets, resolvePresetRuleIds } from '@features/elements/presets';
 import { sendMessage } from '@shared/messages';
+import {
+  QUICK_CODEC_OPTIONS as QUICK_CODECS,
+  QUICK_QUALITY_OPTIONS as QUICK_QUALITIES,
+  applyCodecSettingsTransition,
+  applyQualitySettingsTransition,
+} from '@shared/playback-policy';
 import type {
   ActiveMediaStreamInfo,
   ActiveVideoState,
@@ -65,43 +71,6 @@ const QUICK_GUARDS: ReadonlyArray<{ key: GuardToggleKey; label: string; title: s
     title: 'Block Auto-Dubbed AI audio & force Original track',
   },
 ];
-
-const QUICK_QUALITIES: ReadonlyArray<{ value: VideoQualityLevel; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'highres', label: '8K' },
-  { value: 'hd2160', label: '4K' },
-  { value: 'hd1440', label: '1440p' },
-  { value: 'hd1080', label: '1080p' },
-  { value: 'hd720', label: '720p' },
-  { value: 'large', label: '480p' },
-  { value: 'medium', label: '360p' },
-];
-
-const QUICK_CODECS: ReadonlyArray<{ value: CodecPreset; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'h264', label: 'H.264 / AVC' },
-  { value: 'vp9', label: 'VP9' },
-  { value: 'av1', label: 'AV1' },
-];
-
-function codecFlagsForPreset(preset: CodecPreset): {
-  enabled: boolean;
-  blockAv1: boolean;
-  blockVp9: boolean;
-  blockH264: boolean;
-} {
-  switch (preset) {
-    case 'h264':
-      return { enabled: true, blockAv1: true, blockVp9: true, blockH264: false };
-    case 'vp9':
-      return { enabled: true, blockAv1: true, blockVp9: false, blockH264: false };
-    case 'av1':
-      return { enabled: true, blockAv1: false, blockVp9: true, blockH264: false };
-    case 'auto':
-    default:
-      return { enabled: false, blockAv1: false, blockVp9: false, blockH264: false };
-  }
-}
 
 /**
  * Formats live stream telemetry without duplicate "HDR" tokens
@@ -182,34 +151,37 @@ export function QuickControlsTab({
   };
 
   const handleQualityChange = async (targetQuality: VideoQualityLevel) => {
-    const enabled = targetQuality !== 'auto';
-    const nextQuality = {
-      ...settings.enhancer.quality,
-      enabled,
+    const nextQuality = applyQualitySettingsTransition(settings.enhancer.quality, {
       targetQuality,
-    };
-    const res = await setTabQuality(tabContext.tabId, { targetQuality, enabled });
+    });
+    const res = await setTabQuality(tabContext.tabId, {
+      targetQuality: nextQuality.targetQuality,
+      enabled: nextQuality.enabled,
+    });
     const label = QUICK_QUALITIES.find((q) => q.value === targetQuality)?.label ?? targetQuality;
     if (res.ok && res.data.ok) {
       onReplaceSettings({
         ...settings,
         enhancer: { ...settings.enhancer, quality: nextQuality },
       });
-      onNotify('success', enabled ? `Quality locked to ${label}` : 'Quality set to Auto');
+      onNotify('success', nextQuality.enabled ? `Quality locked to ${label}` : 'Quality set to Auto');
     } else {
-      await onUpdateSettings({ enhancer: { quality: { enabled, targetQuality } } });
-      onNotify('success', enabled ? `Quality lock saved (${label})` : 'Quality set to Auto');
+      await onUpdateSettings({
+        enhancer: { quality: { enabled: nextQuality.enabled, targetQuality } },
+      });
+      onNotify('success', nextQuality.enabled ? `Quality lock saved (${label})` : 'Quality set to Auto');
     }
   };
 
   const handleCodecChange = async (preset: CodecPreset) => {
-    const flags = codecFlagsForPreset(preset);
-    const nextCodec = {
-      ...settings.enhancer.codec,
-      preset,
-      ...flags,
-    };
-    const res = await setTabCodec(tabContext.tabId, { preset, ...flags });
+    const { next: nextCodec } = applyCodecSettingsTransition(settings.enhancer.codec, { preset });
+    const res = await setTabCodec(tabContext.tabId, {
+      preset: nextCodec.preset,
+      enabled: nextCodec.enabled,
+      blockAv1: nextCodec.blockAv1,
+      blockVp9: nextCodec.blockVp9,
+      blockH264: nextCodec.blockH264,
+    });
     const label = QUICK_CODECS.find((c) => c.value === preset)?.label ?? preset;
     if (res.ok && res.data.ok) {
       onReplaceSettings({
@@ -223,7 +195,17 @@ export function QuickControlsTab({
           : `Codec set to ${label}`,
       );
     } else {
-      await onUpdateSettings({ enhancer: { codec: { preset, ...flags } } });
+      await onUpdateSettings({
+        enhancer: {
+          codec: {
+            preset: nextCodec.preset,
+            enabled: nextCodec.enabled,
+            blockAv1: nextCodec.blockAv1,
+            blockVp9: nextCodec.blockVp9,
+            blockH264: nextCodec.blockH264,
+          },
+        },
+      });
       onNotify('info', `Codec saved (${label}) - applies on next video or refresh`);
     }
   };

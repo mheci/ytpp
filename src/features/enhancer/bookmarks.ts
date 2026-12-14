@@ -4,19 +4,21 @@
  * and saves the note straight to YTPP's IndexedDB via background message.
  */
 
-import { showEnhancerToast } from './toast';
 import {
-  clearNode,
-  createEl,
+  clearChildren as clearNode,
   createShadowOverlay,
-  extractCurrentChannelName,
-  extractCurrentVideoTitle,
-  extractVideoIdFromUrl,
-  findPrimaryVideo,
-  formatDuration,
+  domEl as createEl,
   isEditableEvent,
   isYouTubeDarkTheme,
-} from './utils';
+} from '@shared/dom';
+import {
+  extractCurrentChannelName,
+  extractCurrentVideoTitle,
+  extractVideoIdLoose as extractVideoIdFromUrl,
+  formatTimestamp as formatDuration,
+  getVideoElement as findPrimaryVideo,
+} from '@shared/youtube';
+import { showEnhancerToast } from './toast';
 
 export interface BookmarkDraft {
   videoId: string;

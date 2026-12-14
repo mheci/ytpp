@@ -7,11 +7,13 @@
  */
 
 import {
+  createYouTubeLifecycleHub,
   extractVideoId,
   extractWatchMetadata,
   getVideoElement,
   getVideoThumbnailUrl,
   isShortsUrl,
+  type YouTubeLifecycleHub,
 } from '../../shared/youtube.js';
 import type { HistoryProgressPayload } from './types.js';
 
@@ -44,6 +46,8 @@ export interface WatchTrackerOptions {
   doc?: Document;
   /** Injectable window reference. Default: window. */
   win?: Window;
+  /** Optional shared YouTube SPA lifecycle hub. */
+  lifecycleHub?: YouTubeLifecycleHub;
   /** Optional custom video element finder. */
   getVideoElement?: () => HTMLVideoElement | null;
   /** Optional custom metadata extractor. */
@@ -224,6 +228,9 @@ export class WatchTimeTracker {
   private videoPollTimerId: ReturnType<typeof setInterval> | null = null;
 
   // Bound event listeners
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
   private readonly boundHandlePlay = () => this.onVideoPlay();
   private readonly boundHandlePlaying = () => this.onVideoPlaying();
   private readonly boundHandlePause = () => this.onVideoPause();
@@ -250,6 +257,14 @@ export class WatchTimeTracker {
     this.getUrl = options.getUrl ?? (() => this.win.location.href);
     this.findVideo = options.getVideoElement ?? (() => getVideoElement(this.doc));
     this.extractMeta = options.extractMetadata ?? extractYouTubeMetadata;
+    this.ownsLifecycleHub = !options.lifecycleHub;
+    this.lifecycleHub =
+      options.lifecycleHub ??
+      createYouTubeLifecycleHub({
+        targetWindow: this.win,
+        doc: this.doc,
+        getUrl: this.getUrl,
+      });
   }
 
   public start(): void {
@@ -569,6 +584,9 @@ export class WatchTimeTracker {
     this.detachVideoListeners();
     this.clearVideoPoll();
     this.detachGlobalListeners();
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
+    }
   }
 
   private attachGlobalListeners(): void {
@@ -577,8 +595,11 @@ export class WatchTimeTracker {
     }
     this.listenersAttached = true;
     this.doc.addEventListener('visibilitychange', this.boundHandleVisibility);
-    this.win.addEventListener('yt-navigate-finish', this.boundHandleNavigate);
-    this.win.addEventListener('popstate', this.boundHandleNavigate);
+    this.unsubscribeNav = this.lifecycleHub.subscribe((_snap, reason) => {
+      if (reason === 'yt-navigate-finish' || reason === 'popstate') {
+        this.boundHandleNavigate();
+      }
+    });
     this.win.addEventListener('pagehide', this.boundHandleUnload);
     this.win.addEventListener('beforeunload', this.boundHandleUnload);
   }
@@ -589,8 +610,8 @@ export class WatchTimeTracker {
     }
     this.listenersAttached = false;
     this.doc.removeEventListener('visibilitychange', this.boundHandleVisibility);
-    this.win.removeEventListener('yt-navigate-finish', this.boundHandleNavigate);
-    this.win.removeEventListener('popstate', this.boundHandleNavigate);
+    this.unsubscribeNav?.();
+    this.unsubscribeNav = null;
     this.win.removeEventListener('pagehide', this.boundHandleUnload);
     this.win.removeEventListener('beforeunload', this.boundHandleUnload);
   }

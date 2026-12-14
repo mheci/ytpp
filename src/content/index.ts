@@ -17,7 +17,7 @@ import { WatchTimeTracker } from '@features/history/tracker';
 import { RydController } from '@features/ryd/controller';
 import {
   SponsorBlockController,
-  type SponsorBlockTransport,
+  createBackgroundTransport,
 } from '@features/sponsorblock/controller';
 import { getBrowser } from '@shared/browser';
 import { isKillSwitched } from '@shared/bridge';
@@ -48,48 +48,6 @@ function isPrivateBrowsingContext(): boolean {
   return Boolean(api?.extension?.inIncognitoContext);
 }
 
-function createUnifiedSponsorBlockTransport(): SponsorBlockTransport {
-  return {
-    async getSegments(videoId, options) {
-      const res = await sendMessage({
-        type: 'SB_FETCH_SEGMENTS',
-        videoId,
-        forceRefresh: options?.forceRefresh,
-      });
-      return res.ok ? { ok: true, data: res.data } : { ok: false, error: res.error };
-    },
-    async submitSegments(videoId, segments, videoDuration) {
-      const res = await sendMessage({
-        type: 'SB_SUBMIT_SEGMENTS',
-        videoId,
-        segments,
-        videoDuration,
-      });
-      return res.ok
-        ? { ok: true, data: res.data.segments ?? [] }
-        : { ok: false, error: res.error };
-    },
-    async voteOnSegment(uuid, voteType) {
-      const res = await sendMessage({
-        type: 'SB_VOTE_SEGMENT',
-        uuid,
-        voteType,
-      });
-      return res.ok ? { ok: true, data: true } : { ok: false, error: res.error };
-    },
-    async markSegmentViewed(uuid) {
-      const res = await sendMessage({
-        type: 'SB_MARK_VIEWED',
-        uuid,
-      });
-      return res.ok ? { ok: true, data: res.data.ok } : { ok: false, error: res.error };
-    },
-    async recordSkip(category, savedSec) {
-      await sendMessage({ type: 'SB_RECORD_SKIP', category, savedSec });
-    },
-  };
-}
-
 function findTitleAnchor(): HTMLElement | null {
   return (
     document.querySelector<HTMLElement>('ytd-watch-metadata h1') ??
@@ -107,6 +65,7 @@ async function initContentApp(): Promise<void> {
   let rawSettings: YTPPSettings = await loadSettings();
   let settings: YTPPSettings = resolveEffectiveSettings(rawSettings);
   const inPrivateWindow = isPrivateBrowsingContext();
+  const lifecycleHub = createYouTubeLifecycleHub();
 
   const shouldPauseHistory = (s: YTPPSettings): boolean =>
     !s.enabled ||
@@ -184,6 +143,7 @@ async function initContentApp(): Promise<void> {
     enabled: settings.history.enabled,
     paused: shouldPauseHistory(settings),
     trackShorts: !settings.enhancer.redirectShortsToWatch,
+    lifecycleHub,
     onFlush: async (payload) => {
       if (!settings.enabled || !settings.history.enabled) return;
       await sendMessage({ type: 'HISTORY_RECORD_PROGRESS', payload });
@@ -199,7 +159,7 @@ async function initContentApp(): Promise<void> {
   // ---------------------------------------------------------------------------
   const sponsorBlock = new SponsorBlockController({
     settings: settings.sponsorBlock,
-    transport: createUnifiedSponsorBlockTransport(),
+    transport: createBackgroundTransport(),
   });
 
   const ryd = new RydController({
@@ -209,6 +169,7 @@ async function initContentApp(): Promise<void> {
   let feedFiltersStarted = false;
   const feedFilters = new FeedFilterController({
     settings: settings.feedFilters,
+    lifecycleHub,
   });
   if (settings.feedFilters.enabled) {
     feedFilters.start();
@@ -252,6 +213,7 @@ async function initContentApp(): Promise<void> {
       activePresetId: settings.elements.activePresetId,
       whitelistedChannels: settings.sponsorBlock.whitelistedChannels,
       sponsorSubmitEnabled: settings.sponsorBlock.showSubmitButton,
+      lifecycleHub,
     },
   );
   enhancer.start();
@@ -259,8 +221,6 @@ async function initContentApp(): Promise<void> {
   // ---------------------------------------------------------------------------
   // SPA Video Lifecycle Synchronization (Smart Resume + SponsorBlock + RYD)
   // ---------------------------------------------------------------------------
-  const lifecycleHub = createYouTubeLifecycleHub();
-
   async function syncVideoFeatures(
     snapshot: YouTubePageSnapshot = lifecycleHub.getSnapshot(),
     forceReeval = false,

@@ -6,17 +6,21 @@
  * - Shortcuts: `[` down, `]` up, `\` reset to 1.0x - disabled in inputs/contentEditable
  */
 
-import { showEnhancerToast } from './toast';
+import {
+  createShadowOverlay,
+  domEl as createEl,
+  isEditableEvent,
+} from '@shared/dom';
 import {
   clamp,
-  createEl,
-  createShadowOverlay,
+  createYouTubeLifecycleHub,
   extractCurrentChannelId,
-  findPrimaryVideo,
-  isEditableEvent,
+  getVideoElement as findPrimaryVideo,
   normalizeChannelKey,
   roundToPrecision,
-} from './utils';
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
+import { showEnhancerToast } from './toast';
 
 export const MIN_PLAYBACK_SPEED = 0.25;
 export const MAX_PLAYBACK_SPEED = 4.0;
@@ -214,13 +218,23 @@ export class SpeedController {
     }
   };
 
-  constructor(config: SpeedConfig, hooks: SpeedPersistenceHooks = {}) {
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
+
+  constructor(
+    config: SpeedConfig,
+    hooks: SpeedPersistenceHooks = {},
+    lifecycleHub?: YouTubeLifecycleHub,
+  ) {
     this.config = {
       ...config,
       channelSpeeds: { ...config.channelSpeeds },
     };
     this.hooks = hooks;
     this.baseSpeed = clampSpeed(config.defaultSpeed);
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private isAnyFeatureActive(): boolean {
@@ -241,14 +255,15 @@ export class SpeedController {
       window.addEventListener('keyup', this.onKeyUp, true);
       window.addEventListener('blur', this.onWindowBlur);
       document.addEventListener('visibilitychange', this.onWindowBlur);
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
       this.listening = true;
     } else if (!needed && this.listening) {
       window.removeEventListener('keydown', this.onKeyDown, true);
       window.removeEventListener('keyup', this.onKeyUp, true);
       window.removeEventListener('blur', this.onWindowBlur);
       document.removeEventListener('visibilitychange', this.onWindowBlur);
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
     }
   }
@@ -467,13 +482,21 @@ export class SpeedController {
       window.clearTimeout(this.channelPollTimer);
       this.channelPollTimer = null;
     }
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('keydown', this.onKeyDown, true);
-      window.removeEventListener('keyup', this.onKeyUp, true);
-      window.removeEventListener('blur', this.onWindowBlur);
-      document.removeEventListener('visibilitychange', this.onWindowBlur);
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+    if (this.listening) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', this.onKeyDown, true);
+        window.removeEventListener('keyup', this.onKeyUp, true);
+        window.removeEventListener('blur', this.onWindowBlur);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onWindowBlur);
+      }
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.detachVideo();
   }

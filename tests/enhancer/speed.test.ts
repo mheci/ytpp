@@ -6,7 +6,8 @@ import {
   stepSpeed,
   type SpeedConfig,
 } from '../../src/features/enhancer/speed';
-import { isEditableElement, isEditableEvent, normalizeChannelKey } from '../../src/features/enhancer/utils';
+import { isEditableEvent, isEditableTarget as isEditableElement } from '../../src/shared/dom';
+import { normalizeChannelKey } from '../../src/shared/youtube';
 
 describe('Speed pure logic', () => {
   it('clamps speed within [0.25, 4.0]', () => {

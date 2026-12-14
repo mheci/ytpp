@@ -8,6 +8,7 @@
 
 import { DEFAULT_FEED_FILTER_SETTINGS } from '../../shared/defaults.js';
 import type { FeedFilterSettings } from '../../shared/types.js';
+import { createYouTubeLifecycleHub, type YouTubeLifecycleHub } from '../../shared/youtube.js';
 import {
   evaluateFeedCard,
   hasActiveFeedFilters,
@@ -218,6 +219,7 @@ export interface FeedFilterControllerOptions {
   doc?: Document;
   win?: Window;
   now?: () => number;
+  lifecycleHub?: YouTubeLifecycleHub;
 }
 
 export class FeedFilterController {
@@ -225,6 +227,9 @@ export class FeedFilterController {
   private readonly doc: Document;
   private readonly win: Window;
   private readonly now: () => number;
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
 
   private started = false;
   private destroyed = false;
@@ -252,6 +257,10 @@ export class FeedFilterController {
     this.doc = options.doc ?? document;
     this.win = options.win ?? window;
     this.now = options.now ?? (() => Date.now());
+    this.ownsLifecycleHub = !options.lifecycleHub;
+    this.lifecycleHub =
+      options.lifecycleHub ??
+      createYouTubeLifecycleHub({ targetWindow: this.win, doc: this.doc });
     this.settingsSignature = this.computeSettingsSignature(this.settings);
   }
 
@@ -495,8 +504,7 @@ export class FeedFilterController {
 
     if (!this.navListenersAttached) {
       this.navListenersAttached = true;
-      this.win.addEventListener('yt-navigate-finish', this.boundHandleNav);
-      this.win.addEventListener('yt-page-data-updated', this.boundHandleNav);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.boundHandleNav());
       this.doc.addEventListener('visibilitychange', this.boundHandleVisibility);
     }
 
@@ -515,9 +523,12 @@ export class FeedFilterController {
 
     if (this.navListenersAttached) {
       this.navListenersAttached = false;
-      this.win.removeEventListener('yt-navigate-finish', this.boundHandleNav);
-      this.win.removeEventListener('yt-page-data-updated', this.boundHandleNav);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.doc.removeEventListener('visibilitychange', this.boundHandleVisibility);
+    }
+    if (this.destroyed && this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
 
     this.clearAllCardAttributes();

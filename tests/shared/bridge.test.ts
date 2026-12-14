@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  YTPP_BRIDGE_STORAGE_KEY,
+  YTPP_QC_CONFIG_EVENT,
   clearBridgeConfig,
   createMemoryCrossWorldTransport,
   hasAnyMainWorldFeatureActive,
   isKillSwitched,
   publishBridgeConfig,
+  queryBridgeMediaInfo,
+  subscribeBridgeMediaQueries,
 } from '../../src/shared/bridge.js';
 import {
   DEFAULT_CODEC_LOCK_SETTINGS,
   DEFAULT_PLAYBACK_GUARDS_SETTINGS,
   DEFAULT_QUALITY_LOCK_SETTINGS,
 } from '../../src/shared/defaults.js';
-import {
-  YTPP_BRIDGE_STORAGE_KEY,
-  YTPP_QC_CONFIG_EVENT,
-} from '../../src/features/enhancer/quality-codec-core.js';
 
 describe('shared/bridge', () => {
   it('handles ?ytpp=off and ?ytpp=on kill-switch via session storage', () => {
@@ -44,12 +44,44 @@ describe('shared/bridge', () => {
 
     expect(
       hasAnyMainWorldFeatureActive({
+        quality: { ...DEFAULT_QUALITY_LOCK_SETTINGS, enabled: true, targetQuality: 'auto' },
+        codec: DEFAULT_CODEC_LOCK_SETTINGS,
+        playbackGuards: DEFAULT_PLAYBACK_GUARDS_SETTINGS,
+        disableAutoplay: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      hasAnyMainWorldFeatureActive({
         quality: DEFAULT_QUALITY_LOCK_SETTINGS,
         codec: DEFAULT_CODEC_LOCK_SETTINGS,
         playbackGuards: DEFAULT_PLAYBACK_GUARDS_SETTINGS,
         disableAutoplay: true,
       }),
     ).toBe(true);
+  });
+
+  it('round-trips media info queries over the CrossWorldTransport seam', async () => {
+    const transport = createMemoryCrossWorldTransport();
+    const unsub = subscribeBridgeMediaQueries(
+      () => ({
+        qualityLabel: '1080p60',
+        qualityLevel: 'hd1080',
+        availableQualities: ['hd1080', 'hd720'],
+        videoCodec: 'VP9',
+        audioCodec: 'Opus',
+        fps: 60,
+        isHdr: false,
+        resolution: '1920x1080',
+      }),
+      transport,
+    );
+
+    const { promise } = queryBridgeMediaInfo(transport, 100);
+    const info = await promise;
+    expect(info?.qualityLevel).toBe('hd1080');
+    expect(info?.videoCodec).toBe('VP9');
+    unsub();
   });
 
   it('publishes and clears bridge config over an in-memory transport adapter', () => {

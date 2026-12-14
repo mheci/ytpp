@@ -7,14 +7,16 @@
  * - Frame Stepper (`Alt+,` / `Alt+.`) & Instant Replay (`Alt+J`)
  */
 
-import { showEnhancerToast } from './toast';
+import { isEditableEvent } from '@shared/dom';
 import {
   clamp,
-  findPrimaryVideo,
-  formatDuration,
-  isEditableEvent,
+  createYouTubeLifecycleHub,
+  formatTimestamp as formatDuration,
+  getVideoElement as findPrimaryVideo,
   roundToPrecision,
-} from './utils';
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
+import { showEnhancerToast } from './toast';
 
 export interface PlaybackQolConfig {
   autoConfirmContinueWatching: boolean;
@@ -183,8 +185,14 @@ export class PlaybackQolController {
     this.attachVideo();
   };
 
-  constructor(config: PlaybackQolConfig) {
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
+
+  constructor(config: PlaybackQolConfig, lifecycleHub?: YouTubeLifecycleHub) {
     this.config = { ...config };
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private hasAnyListenerFeature(): boolean {
@@ -201,15 +209,16 @@ export class PlaybackQolController {
     const needsListeners = this.hasAnyListenerFeature();
     if (needsListeners && !this.listening && typeof window !== 'undefined' && typeof document !== 'undefined') {
       window.addEventListener('keydown', this.onKeyDown, true);
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = true;
       this.attachVideo();
     } else if (!needsListeners && this.listening) {
       if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', this.onKeyDown, true);
-        window.removeEventListener('yt-navigate-finish', this.onNavigate);
       }
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
       }
@@ -347,12 +356,16 @@ export class PlaybackQolController {
     if (this.listening) {
       if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', this.onKeyDown, true);
-        window.removeEventListener('yt-navigate-finish', this.onNavigate);
       }
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
       }
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.detachVideo();
   }

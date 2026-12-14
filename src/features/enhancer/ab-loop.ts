@@ -6,18 +6,22 @@
  * - Shows a compact Shadow DOM loop pill with 1-click clear & fine +/-0.5s nudge
  */
 
-import { showEnhancerToast } from './toast';
+import {
+  clearChildren as clearNode,
+  createShadowOverlay,
+  domEl as createEl,
+  isEditableEvent,
+} from '@shared/dom';
 import {
   clamp,
-  clearNode,
-  createEl,
-  createShadowOverlay,
-  extractVideoIdFromUrl,
-  findPrimaryVideo,
-  formatDuration,
-  isEditableEvent,
+  createYouTubeLifecycleHub,
+  extractVideoIdLoose as extractVideoIdFromUrl,
+  formatTimestamp as formatDuration,
+  getVideoElement as findPrimaryVideo,
   roundToPrecision,
-} from './utils';
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
+import { showEnhancerToast } from './toast';
 
 export interface ABLoopState {
   pointA: number | null;
@@ -306,9 +310,15 @@ export class ABLoopController {
     this.attachVideo();
   };
 
-  constructor(enabled = true, hooks: ABLoopHooks = {}) {
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
+
+  constructor(enabled = true, hooks: ABLoopHooks = {}, lifecycleHub?: YouTubeLifecycleHub) {
     this.enabled = enabled;
     this.hooks = hooks;
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   public start(): void {
@@ -335,11 +345,12 @@ export class ABLoopController {
     if (typeof window === 'undefined') return;
     if (this.enabled && !this.listening) {
       window.addEventListener('keydown', this.onKeyDown, true);
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
       this.listening = true;
     } else if (!this.enabled && this.listening) {
       window.removeEventListener('keydown', this.onKeyDown, true);
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
     }
   }
@@ -655,10 +666,16 @@ export class ABLoopController {
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('keydown', this.onKeyDown, true);
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+    if (this.listening) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', this.onKeyDown, true);
+      }
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.detachVideo();
     this.removeProgressMarkers();

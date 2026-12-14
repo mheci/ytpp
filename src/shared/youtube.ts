@@ -57,6 +57,10 @@ export function extractVideoId(
   return null;
 }
 
+export function extractVideoIdLoose(input: string | URL): string | null {
+  return extractVideoId(input, { allowAnyHost: true });
+}
+
 export function detectPageType(input: string | URL): PageType {
   const url = toUrl(input);
   if (!url) return 'other';
@@ -141,6 +145,29 @@ export function extractUrlTimestampSec(input: string | URL): number | null {
   const hashMatch = url.hash.match(/t=([^&]+)/);
   if (hashMatch && hashMatch[1]) return parseTimestamp(hashMatch[1]);
   return null;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+
+export function roundToPrecision(value: number, decimals = 2): number {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+
+export function formatFilenameTimestamp(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+    return '00-00-00';
+  }
+  const rounded = Math.floor(totalSeconds);
+  const hours = Math.floor(rounded / 3600);
+  const minutes = Math.floor((rounded % 3600) / 60);
+  const seconds = rounded % 60;
+  return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join('-');
 }
 
 export function formatTimestamp(seconds: number, includeMillis = false): string {
@@ -410,9 +437,12 @@ export type YouTubeLifecycleListener = (
   reason: YouTubeNavReason,
 ) => void;
 
+export type YouTubeVideoListener = (video: HTMLVideoElement | null) => void;
+
 export interface YouTubeLifecycleHub {
   getSnapshot(): YouTubePageSnapshot;
   subscribe(listener: YouTubeLifecycleListener): () => void;
+  subscribeVideo(listener: YouTubeVideoListener): () => void;
   refresh(reason?: YouTubeNavReason): void;
   waitForVideoAndPlayer(
     timeoutMs?: number,
@@ -427,8 +457,9 @@ export interface YouTubeLifecycleHubOptions {
 }
 
 /**
- * Single SPA lifecycle hub for YouTube navigation events (`yt-navigate-finish`,
- * `yt-page-data-updated`, `popstate`) and unified watch-page snapshots.
+ * Single lazy SPA lifecycle hub for YouTube navigation events (`yt-navigate-finish`,
+ * `yt-page-data-updated`, `popstate`) and `<video>` element attachment.
+ * Attaches zero window listeners or DOM observers when no subscribers are active.
  */
 export function createYouTubeLifecycleHub(
   options?: YouTubeLifecycleHubOptions,
@@ -440,7 +471,11 @@ export function createYouTubeLifecycleHub(
     (() => targetWindow?.location?.href ?? (typeof window !== 'undefined' ? window.location.href : ''));
 
   const listeners = new Set<YouTubeLifecycleListener>();
+  const videoListeners = new Set<YouTubeVideoListener>();
   let destroyed = false;
+  let windowListening = false;
+  let videoObserver: MutationObserver | null = null;
+  let lastVideo: HTMLVideoElement | null = null;
 
   const getSnapshot = (): YouTubePageSnapshot => {
     const url = getUrl();
@@ -457,33 +492,92 @@ export function createYouTubeLifecycleHub(
     };
   };
 
-  const notify = (reason: YouTubeNavReason): void => {
-    if (destroyed || listeners.size === 0) return;
-    const snapshot = getSnapshot();
-    for (const listener of listeners) {
+  const checkVideoChange = (): void => {
+    if (destroyed || videoListeners.size === 0 || !doc) return;
+    const current = getVideoElement(doc);
+    if (current === lastVideo) return;
+    lastVideo = current;
+    for (const listener of Array.from(videoListeners)) {
       try {
-        listener(snapshot, reason);
+        listener(current);
       } catch {
         // Isolate subscriber errors
       }
     }
   };
 
+  const notify = (reason: YouTubeNavReason): void => {
+    if (destroyed) return;
+    if (listeners.size > 0) {
+      const snapshot = getSnapshot();
+      for (const listener of Array.from(listeners)) {
+        try {
+          listener(snapshot, reason);
+        } catch {
+          // Isolate subscriber errors
+        }
+      }
+    }
+    checkVideoChange();
+  };
+
   const onNavigateFinish = (): void => notify('yt-navigate-finish');
   const onPageDataUpdated = (): void => notify('yt-page-data-updated');
   const onPopState = (): void => notify('popstate');
 
-  targetWindow?.addEventListener('yt-navigate-finish', onNavigateFinish);
-  targetWindow?.addEventListener('yt-page-data-updated', onPageDataUpdated);
-  targetWindow?.addEventListener('popstate', onPopState);
+  const syncWindowListeners = (): void => {
+    const needed = !destroyed && (listeners.size > 0 || videoListeners.size > 0);
+    if (needed && !windowListening) {
+      targetWindow?.addEventListener('yt-navigate-finish', onNavigateFinish);
+      targetWindow?.addEventListener('yt-page-data-updated', onPageDataUpdated);
+      targetWindow?.addEventListener('popstate', onPopState);
+      windowListening = true;
+    } else if (!needed && windowListening) {
+      targetWindow?.removeEventListener('yt-navigate-finish', onNavigateFinish);
+      targetWindow?.removeEventListener('yt-page-data-updated', onPageDataUpdated);
+      targetWindow?.removeEventListener('popstate', onPopState);
+      windowListening = false;
+    }
+  };
+
+  const syncVideoObserver = (): void => {
+    const needed = !destroyed && videoListeners.size > 0 && Boolean(doc);
+    if (needed && !videoObserver && typeof MutationObserver !== 'undefined') {
+      const root = doc?.body ?? doc?.documentElement;
+      if (root) {
+        lastVideo = doc ? getVideoElement(doc) : null;
+        videoObserver = new MutationObserver(() => {
+          checkVideoChange();
+        });
+        videoObserver.observe(root, { childList: true, subtree: true });
+      }
+    } else if (!needed && videoObserver) {
+      videoObserver.disconnect();
+      videoObserver = null;
+      lastVideo = null;
+    }
+  };
 
   return {
     getSnapshot,
     subscribe(listener) {
       if (destroyed) return () => {};
       listeners.add(listener);
+      syncWindowListeners();
       return () => {
         listeners.delete(listener);
+        syncWindowListeners();
+      };
+    },
+    subscribeVideo(listener) {
+      if (destroyed) return () => {};
+      videoListeners.add(listener);
+      syncWindowListeners();
+      syncVideoObserver();
+      return () => {
+        videoListeners.delete(listener);
+        syncVideoObserver();
+        syncWindowListeners();
       };
     },
     refresh(reason = 'manual') {
@@ -496,10 +590,10 @@ export function createYouTubeLifecycleHub(
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      targetWindow?.removeEventListener('yt-navigate-finish', onNavigateFinish);
-      targetWindow?.removeEventListener('yt-page-data-updated', onPageDataUpdated);
-      targetWindow?.removeEventListener('popstate', onPopState);
       listeners.clear();
+      videoListeners.clear();
+      syncVideoObserver();
+      syncWindowListeners();
     },
   };
 }

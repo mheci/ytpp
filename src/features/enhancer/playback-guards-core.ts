@@ -8,38 +8,25 @@
  * Zero DOM/browser runtime dependencies - safe for MAIN-world and ISOLATED-world bundles.
  */
 
+import {
+  DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  YT_AMBIENT_GUARD_CSS,
+  YTPP_AMBIENT_STYLE_ID,
+  YTPP_GUARD_EVENT,
+  hasAnyPlaybackGuardEnabled,
+  type GuardNotificationPayload,
+} from '@shared/bridge';
 import type { PlaybackGuardsSettings } from '@shared/types';
 
-export type { PlaybackGuardsSettings };
-
-export const DEFAULT_PLAYBACK_GUARDS_LOCAL: PlaybackGuardsSettings = {
-  disableStableVolume: false,
-  disableAmbientMode: false,
-  disableVoiceBoost: false,
-  blockAutoDubbed: false,
-  showGuardToast: true,
+export {
+  DEFAULT_PLAYBACK_GUARDS_LOCAL,
+  YT_AMBIENT_GUARD_CSS,
+  YTPP_AMBIENT_STYLE_ID,
+  YTPP_GUARD_EVENT,
+  hasAnyPlaybackGuardEnabled,
+  type GuardNotificationPayload,
+  type PlaybackGuardsSettings,
 };
-
-/**
- * Returns true if at least one of the 4 playback guards is enabled.
- */
-export function hasAnyPlaybackGuardEnabled(
-  guards: PlaybackGuardsSettings | null | undefined,
-): boolean {
-  if (!guards) return false;
-  return Boolean(
-    guards.disableStableVolume ||
-      guards.disableAmbientMode ||
-      guards.disableVoiceBoost ||
-      guards.blockAutoDubbed,
-  );
-}
-
-export const YTPP_GUARD_EVENT = 'ytpp:guard-event';
-export const YTPP_AMBIENT_STYLE_ID = 'ytpp-ambient-guard';
-
-export const YT_AMBIENT_GUARD_CSS =
-  '#cinematics, #cinematics-container, .ytp-cinematic-lighting { display: none !important; opacity: 0 !important; pointer-events: none !important; }';
 
 export const YT_GUARD_STORAGE_KEYS = {
   stableVolume: 'yt-player-drc',
@@ -64,12 +51,6 @@ export interface PreferredAudioTrackSelection<T> {
   track: T;
   reason: 'auto-dubbed' | 'drc';
   meta: ExtractedAudioTrackMeta;
-}
-
-export interface GuardNotificationPayload {
-  kind: 'auto-dubbed-switched' | 'drc-switched';
-  fromTrackName: string | null;
-  toTrackName: string | null;
 }
 
 const AUTO_DUBBED_NAME_RE =

@@ -7,16 +7,18 @@
  * - Displays a sleek Shadow DOM HUD pill (zero innerHTML)
  */
 
-import { clampSpeed } from './speed';
+import {
+  createShadowOverlay,
+  domEl as createEl,
+  isEditableTarget as isEditableElement,
+} from '@shared/dom';
 import {
   clamp,
-  createEl,
-  createShadowOverlay,
-  findPrimaryVideo,
-  formatDuration,
-  isEditableElement,
+  formatTimestamp as formatDuration,
+  getVideoElement as findPrimaryVideo,
   roundToPrecision,
-} from './utils';
+} from '@shared/youtube';
+import { clampSpeed } from './speed';
 
 export interface WheelControlsConfig {
   enabled: boolean;

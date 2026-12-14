@@ -4,7 +4,12 @@
  * Tracks connected `<video>` nodes via `WeakMap<HTMLVideoElement, AudioChain>` to prevent double-attach.
  */
 
-import { clamp, findPrimaryVideo } from './utils';
+import {
+  clamp,
+  createYouTubeLifecycleHub,
+  getVideoElement as findPrimaryVideo,
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
 
 export interface AudioEnhancerConfig {
   gainPercent: number; // 0..300 (100 = normal passthrough)
@@ -62,8 +67,11 @@ export class AudioEnhancerController {
   private config: AudioEnhancerConfig;
   private video: HTMLVideoElement | null = null;
   private listening = false;
-  private videoObserver: MutationObserver | null = null;
   private gestureHooked = false;
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
+  private unsubscribeVideo: (() => void) | null = null;
 
   private readonly onVideoEvent = (): void => {
     this.applyToCurrentVideo();
@@ -72,7 +80,6 @@ export class AudioEnhancerController {
   private readonly onNavigate = (): void => {
     this.attachVideoListener();
     this.applyToCurrentVideo();
-    this.syncVideoObserver();
   };
 
   private readonly onVisibilityChange = (): void => {
@@ -87,12 +94,14 @@ export class AudioEnhancerController {
     this.applyToCurrentVideo();
   };
 
-  constructor(config: AudioEnhancerConfig) {
+  constructor(config: AudioEnhancerConfig, lifecycleHub?: YouTubeLifecycleHub) {
     this.config = {
       gainPercent: clampGainPercent(config.gainPercent),
       nightMode: Boolean(config.nightMode),
       mono: Boolean(config.mono),
     };
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private hookUserGesture(): void {
@@ -109,51 +118,29 @@ export class AudioEnhancerController {
     this.gestureHooked = false;
   }
 
-  private stopVideoObserver(): void {
-    if (this.videoObserver) {
-      this.videoObserver.disconnect();
-      this.videoObserver = null;
-    }
-  }
-
-  private syncVideoObserver(): void {
-    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-    const needed = isAudioEffectActive(this.config) && (!this.video || !this.video.isConnected);
-    if (needed && !this.videoObserver && document.documentElement) {
-      this.videoObserver = new MutationObserver(() => {
-        const found = findPrimaryVideo();
-        if (found) {
-          this.stopVideoObserver();
-          this.attachVideoListener();
-          this.applyToCurrentVideo(found);
-        }
-      });
-      this.videoObserver.observe(document.documentElement, { childList: true, subtree: true });
-    } else if (!needed) {
-      this.stopVideoObserver();
-    }
-  }
-
   private syncListeners(): void {
     if (typeof window === 'undefined') return;
     const needed = isAudioEffectActive(this.config);
     if (needed && !this.listening) {
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
-      window.addEventListener('yt-page-data-updated', this.onNavigate);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
+      this.unsubscribeVideo = this.lifecycleHub.subscribeVideo((found) => {
+        if (found) {
+          this.attachVideoListener();
+          this.applyToCurrentVideo(found);
+        }
+      });
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = true;
       this.attachVideoListener();
-      this.syncVideoObserver();
     } else if (!needed && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
-      window.removeEventListener('yt-page-data-updated', this.onNavigate);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
+      this.unsubscribeVideo?.();
+      this.unsubscribeVideo = null;
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = false;
-      this.stopVideoObserver();
       this.unhookUserGesture();
       this.detachVideoListeners();
-    } else if (needed) {
-      this.syncVideoObserver();
     }
   }
 
@@ -324,18 +311,23 @@ export class AudioEnhancerController {
       this.video.addEventListener('loadedmetadata', this.onVideoEvent);
       this.video.addEventListener('canplay', this.onVideoEvent);
       this.video.addEventListener('volumechange', this.onVideoEvent);
-      this.stopVideoObserver();
     }
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
-      window.removeEventListener('yt-page-data-updated', this.onNavigate);
-      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    if (this.listening) {
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
+      this.unsubscribeVideo?.();
+      this.unsubscribeVideo = null;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      }
       this.listening = false;
     }
-    this.stopVideoObserver();
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
+    }
     this.unhookUserGesture();
     if (this.video) {
       this.detachVideoListeners();

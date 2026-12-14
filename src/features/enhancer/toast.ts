@@ -3,8 +3,7 @@
  * Pure DOM creation - zero innerHTML, strict pointer-events: none, fullscreen-safe.
  */
 
-import { createOverlayHost } from '@shared/dom';
-import { createEl } from './utils';
+import { createOverlayHost, domEl as createEl } from '@shared/dom';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 

@@ -3,6 +3,16 @@
  * Zero DOM/browser runtime dependencies - safe for both MAIN-world and ISOLATED-world bundles.
  */
 
+import {
+  YTPP_BRIDGE_STORAGE_KEY,
+  YTPP_QC_CONFIG_EVENT,
+  YTPP_QC_MEDIA_INFO_EVENT,
+  YTPP_QC_QUERY_MEDIA_EVENT,
+  hasAnyMainWorldFeatureActive,
+  parseBridgeConfig,
+  serializeBridgeConfig,
+  type QualityCodecBridgeConfig,
+} from '@shared/bridge';
 import type {
   ActiveMediaStreamInfo,
   CodecLockSettings,
@@ -12,12 +22,17 @@ import type {
   QualityLockSettings,
   VideoQualityLevel,
 } from '@shared/types';
-import {
-  DEFAULT_PLAYBACK_GUARDS_LOCAL,
-  hasAnyPlaybackGuardEnabled,
-  parsePlaybackGuardsSettings,
-} from './playback-guards-core';
-import { normalizeChannelKey } from './utils';
+import { normalizeChannelKey } from '@shared/youtube';
+
+export {
+  YTPP_BRIDGE_STORAGE_KEY,
+  YTPP_QC_CONFIG_EVENT,
+  YTPP_QC_MEDIA_INFO_EVENT,
+  YTPP_QC_QUERY_MEDIA_EVENT,
+  parseBridgeConfig,
+  serializeBridgeConfig,
+  type QualityCodecBridgeConfig,
+};
 
 export type {
   ActiveMediaStreamInfo,
@@ -61,20 +76,6 @@ export interface MediaDecodingConfigurationLike {
   video?: MediaDecodingVideoConfigLike;
   audio?: { contentType?: string };
 }
-
-export interface QualityCodecBridgeConfig {
-  version: 1;
-  quality: QualityLockSettings;
-  codec: CodecLockSettings;
-  playbackGuards?: PlaybackGuardsSettings;
-  disableAutoplay?: boolean;
-  resolvedTargetQuality: VideoQualityLevel;
-}
-
-export const YTPP_BRIDGE_STORAGE_KEY = '__ytpp_qc_cfg_v1__';
-export const YTPP_QC_CONFIG_EVENT = 'ytpp:qc-config';
-export const YTPP_QC_QUERY_MEDIA_EVENT = 'ytpp:qc-query-media';
-export const YTPP_QC_MEDIA_INFO_EVENT = 'ytpp:qc-media-info';
 
 export const QUALITY_LADDER: readonly ConcreteQualityLevel[] = [
   'highres',
@@ -422,7 +423,7 @@ export function selectBestQualityLevel(params: {
 
 /**
  * Returns true if any MAIN-world bridge feature (Quality Lock, Codec Lock, or Playback Guards)
- * is currently enabled. When false, the bridge stays completely dormant with zero DOM/storage footprint.
+ * is currently enabled. Delegates to `@shared/bridge` so early.ts and idle controllers never drift.
  */
 export function hasAnyBridgeFeatureEnabled(
   quality: QualityLockSettings | null | undefined,
@@ -430,131 +431,12 @@ export function hasAnyBridgeFeatureEnabled(
   playbackGuards?: PlaybackGuardsSettings | null,
   disableAutoplay = false,
 ): boolean {
-  const qualityActive = Boolean(quality?.enabled && quality.targetQuality !== 'auto');
-  const codecActive = Boolean(
-    codec?.enabled &&
-      (codec.preset !== 'auto' ||
-        codec.blockAv1 ||
-        codec.blockVp9 ||
-        codec.blockH264 ||
-        codec.block60fps ||
-        codec.blockHdr),
-  );
-  return (
-    qualityActive ||
-    codecActive ||
-    hasAnyPlaybackGuardEnabled(playbackGuards) ||
-    Boolean(disableAutoplay)
-  );
-}
-
-/**
- * Serialize validated bridge config for synchronous MAIN-world `localStorage` bootstrap.
- */
-export function serializeBridgeConfig(config: QualityCodecBridgeConfig): string {
-  return JSON.stringify(config);
-}
-
-/**
- * Strictly parse & validate a `QualityCodecBridgeConfig` JSON string so a hostile page script
- * cannot poison the MAIN-world bridge with malformed values or prototype keys.
- */
-export function parseBridgeConfig(raw: string | null | undefined): QualityCodecBridgeConfig | null {
-  if (typeof raw !== 'string' || !raw.trim() || raw.length > 32768) {
-    return null;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return null;
-  }
-
-  const obj = parsed as Record<string, unknown>;
-  if (obj.version !== 1) return null;
-
-  const rawQuality = obj.quality;
-  const rawCodec = obj.codec;
-  if (
-    !rawQuality ||
-    typeof rawQuality !== 'object' ||
-    Array.isArray(rawQuality) ||
-    !rawCodec ||
-    typeof rawCodec !== 'object' ||
-    Array.isArray(rawCodec)
-  ) {
-    return null;
-  }
-
-  const q = rawQuality as Record<string, unknown>;
-  const c = rawCodec as Record<string, unknown>;
-
-  const targetQuality = normalizeQualityLevel(typeof q.targetQuality === 'string' ? q.targetQuality : null);
-  const fallbackStrategy =
-    typeof q.fallbackStrategy === 'string' && VALID_FALLBACK_SET.has(q.fallbackStrategy)
-      ? (q.fallbackStrategy as QualityFallbackStrategy)
-      : null;
-  const preset =
-    typeof c.preset === 'string' && VALID_CODEC_PRESET_SET.has(c.preset)
-      ? (c.preset as CodecPreset)
-      : null;
-
-  if (!targetQuality || !fallbackStrategy || !preset) {
-    return null;
-  }
-
-  const channelQualities: Record<string, VideoQualityLevel> = {};
-  if (q.channelQualities && typeof q.channelQualities === 'object' && !Array.isArray(q.channelQualities)) {
-    for (const [k, v] of Object.entries(q.channelQualities as Record<string, unknown>)) {
-      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      if (typeof v === 'string') {
-        const normalized = normalizeQualityLevel(v);
-        if (normalized) channelQualities[k] = normalized;
-      }
-    }
-  }
-
-  const resolvedTargetQuality =
-    normalizeQualityLevel(
-      typeof obj.resolvedTargetQuality === 'string' ? obj.resolvedTargetQuality : null,
-    ) ?? targetQuality;
-
-  const playbackGuards =
-    obj.playbackGuards !== undefined
-      ? parsePlaybackGuardsSettings(obj.playbackGuards)
-      : { ...DEFAULT_PLAYBACK_GUARDS_LOCAL };
-
-  const disableAutoplay = typeof obj.disableAutoplay === 'boolean' ? obj.disableAutoplay : false;
-
-  return {
-    version: 1,
-    quality: {
-      enabled: Boolean(q.enabled),
-      targetQuality,
-      fallbackStrategy,
-      lockAgainstDowngrade: Boolean(q.lockAgainstDowngrade),
-      respectManualOverride: Boolean(q.respectManualOverride),
-      skipPaygatedOnly: Boolean(q.skipPaygatedOnly),
-      channelQualities,
-    },
-    codec: {
-      enabled: Boolean(c.enabled),
-      preset,
-      blockAv1: Boolean(c.blockAv1),
-      blockVp9: Boolean(c.blockVp9),
-      blockH264: Boolean(c.blockH264),
-      block60fps: Boolean(c.block60fps),
-      blockHdr: Boolean(c.blockHdr),
-    },
+  return hasAnyMainWorldFeatureActive({
+    quality,
+    codec,
     playbackGuards,
     disableAutoplay,
-    resolvedTargetQuality,
-  };
+  });
 }
 
 // Common YouTube itag sets for accurate codec & HDR telemetry fallback

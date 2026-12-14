@@ -10,7 +10,8 @@
  * Strict zero-footprint when OFF: injects ZERO `<style>` tags and ZERO DOM nodes.
  */
 
-import { createEl, createSvgEl } from './utils';
+import { createSvgEl, domEl as createEl } from '@shared/dom';
+import { createYouTubeLifecycleHub, type YouTubeLifecycleHub } from '@shared/youtube';
 
 export interface PlayerControlsCallbacks {
   onScreenshot: () => void;
@@ -136,6 +137,9 @@ export class PlayerControlsController {
   private abLoopActive = false;
   private retryTimer: number | null = null;
   private listening = false;
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
 
   private readonly onNavigate = (): void => {
     if (this.hasActiveButtons()) {
@@ -144,9 +148,15 @@ export class PlayerControlsController {
     }
   };
 
-  constructor(config: PlayerControlsConfig, callbacks: PlayerControlsCallbacks) {
+  constructor(
+    config: PlayerControlsConfig,
+    callbacks: PlayerControlsCallbacks,
+    lifecycleHub?: YouTubeLifecycleHub,
+  ) {
     this.config = { ...config };
     this.callbacks = callbacks;
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   private hasActiveButtons(): boolean {
@@ -314,13 +324,13 @@ export class PlayerControlsController {
   }
 
   private syncListeners(): void {
-    if (typeof window === 'undefined') return;
     const needed = this.hasActiveButtons();
     if (needed && !this.listening) {
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
       this.listening = true;
     } else if (!needed && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
     }
   }
@@ -355,9 +365,13 @@ export class PlayerControlsController {
 
   public destroy(): void {
     this.clearRetryTimer();
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+    if (this.listening) {
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.unmount();
     this.removeStyles();

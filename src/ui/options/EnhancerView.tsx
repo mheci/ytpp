@@ -1,4 +1,12 @@
 import type { JSX } from 'preact';
+import {
+  CODEC_PRESET_OPTIONS as CODEC_PRESETS,
+  QUALITY_LEVEL_OPTIONS,
+  applyCodecSettingsTransition,
+  countActivePlaybackGuards,
+  formatQualityDisplayLabel as qualityDisplayLabel,
+  getCodecSafetyGuardState,
+} from '@shared/playback-policy';
 import type {
   ChannelDefaultTab,
   CodecPreset,
@@ -16,27 +24,6 @@ interface EnhancerViewProps {
   onNotify: (kind: 'info' | 'success' | 'error', text: string) => void;
 }
 
-const QUALITY_LEVEL_OPTIONS: ReadonlyArray<{ value: VideoQualityLevel; label: string }> = [
-  { value: 'auto', label: 'Auto (YouTube Default)' },
-  { value: 'highres', label: '4320p (8K)' },
-  { value: 'hd2160', label: '2160p (4K)' },
-  { value: 'hd1440', label: '1440p (2K)' },
-  { value: 'hd1080', label: '1080p (Full HD)' },
-  { value: 'hd720', label: '720p (HD)' },
-  { value: 'large', label: '480p' },
-  { value: 'medium', label: '360p' },
-  { value: 'small', label: '240p' },
-  { value: 'tiny', label: '144p' },
-];
-
-const CODEC_PRESETS: ReadonlyArray<{ value: CodecPreset; label: string }> = [
-  { value: 'auto', label: 'Auto (Default)' },
-  { value: 'h264', label: 'Force H.264 / AVC' },
-  { value: 'vp9', label: 'Prefer VP9 (Block AV1)' },
-  { value: 'av1', label: 'Prefer AV1 (Block VP9)' },
-  { value: 'custom', label: 'Custom' },
-];
-
 const SHORTCUTS_REFERENCE: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'Alt + K', action: 'Open YTPP Command Palette (opt-in)' },
   { keys: 'Hold Space', action: 'Temporary Speed Boost (customizable)' },
@@ -50,10 +37,6 @@ const SHORTCUTS_REFERENCE: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'R / S / Esc', action: 'Smart Resume / Start 0:00 / Dismiss Prompt' },
 ];
 
-function qualityDisplayLabel(level: VideoQualityLevel): string {
-  return QUALITY_LEVEL_OPTIONS.find((q) => q.value === level)?.label ?? level;
-}
-
 export function EnhancerView({
   settings,
   onUpdateSettings,
@@ -63,18 +46,14 @@ export function EnhancerView({
   const savedChannelSpeeds = Object.entries(enh.speed.channelSpeeds);
   const savedChannelQualities = Object.entries(enh.quality.channelQualities);
 
-  const blockedCodecCount =
-    Number(enh.codec.blockAv1) + Number(enh.codec.blockVp9) + Number(enh.codec.blockH264);
-  const disableBlockAv1 = !enh.codec.blockAv1 && blockedCodecCount >= 2;
-  const disableBlockVp9 = !enh.codec.blockVp9 && blockedCodecCount >= 2;
-  const disableBlockH264 = !enh.codec.blockH264 && blockedCodecCount >= 2;
+  const {
+    blockedCount: blockedCodecCount,
+    disableBlockAv1,
+    disableBlockVp9,
+    disableBlockH264,
+  } = getCodecSafetyGuardState(enh.codec);
 
-  const activeGuardsCount = [
-    enh.playbackGuards.disableStableVolume,
-    enh.playbackGuards.disableAmbientMode,
-    enh.playbackGuards.disableVoiceBoost,
-    enh.playbackGuards.blockAutoDubbed,
-  ].filter(Boolean).length;
+  const activeGuardsCount = countActivePlaybackGuards(enh.playbackGuards);
 
   const handleRemoveChannelQuality = async (channelKey: string) => {
     const next = { ...enh.quality.channelQualities };
@@ -88,67 +67,18 @@ export function EnhancerView({
   };
 
   const handleSelectCodecPreset = async (preset: CodecPreset) => {
-    if (preset === 'auto') {
-      await onUpdateSettings({
-        enhancer: {
-          codec: {
-            enabled: false,
-            preset: 'auto',
-            blockAv1: false,
-            blockVp9: false,
-            blockH264: false,
-          },
-        },
-      });
-      return;
-    }
-    if (preset === 'h264') {
-      await onUpdateSettings({
-        enhancer: {
-          codec: {
-            enabled: true,
-            preset: 'h264',
-            blockAv1: true,
-            blockVp9: true,
-            blockH264: false,
-          },
-        },
-      });
-      return;
-    }
-    if (preset === 'vp9') {
-      await onUpdateSettings({
-        enhancer: {
-          codec: {
-            enabled: true,
-            preset: 'vp9',
-            blockAv1: true,
-            blockVp9: false,
-            blockH264: false,
-          },
-        },
-      });
-      return;
-    }
-    if (preset === 'av1') {
-      await onUpdateSettings({
-        enhancer: {
-          codec: {
-            enabled: true,
-            preset: 'av1',
-            blockAv1: false,
-            blockVp9: true,
-            blockH264: false,
-          },
-        },
-      });
-      return;
-    }
+    const { next } = applyCodecSettingsTransition(enh.codec, {
+      preset,
+      enabled: preset === 'custom' ? true : undefined,
+    });
     await onUpdateSettings({
       enhancer: {
         codec: {
-          enabled: true,
-          preset: 'custom',
+          enabled: next.enabled,
+          preset: next.preset,
+          blockAv1: next.blockAv1,
+          blockVp9: next.blockVp9,
+          blockH264: next.blockH264,
         },
       },
     });
@@ -158,12 +88,12 @@ export function EnhancerView({
     key: 'blockAv1' | 'blockVp9' | 'blockH264',
     nextVal: boolean,
   ) => {
-    const candidate = {
-      blockAv1: key === 'blockAv1' ? nextVal : enh.codec.blockAv1,
-      blockVp9: key === 'blockVp9' ? nextVal : enh.codec.blockVp9,
-      blockH264: key === 'blockH264' ? nextVal : enh.codec.blockH264,
-    };
-    if (candidate.blockAv1 && candidate.blockVp9 && candidate.blockH264) {
+    const { next, safetyGuardTriggered } = applyCodecSettingsTransition(enh.codec, {
+      enabled: true,
+      preset: 'custom',
+      [key]: nextVal,
+    });
+    if (safetyGuardTriggered) {
       onNotify(
         'error',
         'Safety Guard: At least one video codec (AV1, VP9, or H.264) must remain unblocked.',
@@ -173,8 +103,8 @@ export function EnhancerView({
     await onUpdateSettings({
       enhancer: {
         codec: {
-          enabled: true,
-          preset: 'custom',
+          enabled: next.enabled,
+          preset: next.preset,
           [key]: nextVal,
         },
       },

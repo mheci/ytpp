@@ -168,6 +168,14 @@ describe('shared/youtube', () => {
     target.dispatchEvent(new Event('popstate'));
     expect(events).toHaveLength(2);
 
+    const seenVideos: Array<HTMLVideoElement | null> = [];
+    const unsubVideo = hub.subscribeVideo((v) => seenVideos.push(v));
+    const videoEl = el('video', { className: 'html5-main-video' });
+    document.body.appendChild(videoEl);
+    hub.refresh('manual');
+    expect(seenVideos).toEqual([videoEl]);
+    unsubVideo();
+
     hub.destroy();
   });
 });

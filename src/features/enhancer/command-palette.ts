@@ -5,12 +5,12 @@
  */
 
 import {
-  clearNode,
-  createEl,
+  clearChildren as clearNode,
   createShadowOverlay,
+  domEl as createEl,
   isEditableEvent,
   isYouTubeDarkTheme,
-} from './utils';
+} from '@shared/dom';
 
 export type PaletteCategory =
   | 'Presets'

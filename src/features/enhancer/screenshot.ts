@@ -3,12 +3,12 @@
  * Supports PNG or WebP, clipboard copy AND/OR file download, and graceful DRM/tainted-canvas errors.
  */
 
-import { showEnhancerToast } from './toast';
 import {
-  extractVideoIdFromUrl,
-  findPrimaryVideo,
+  extractVideoIdLoose as extractVideoIdFromUrl,
   formatFilenameTimestamp,
-} from './utils';
+  getVideoElement as findPrimaryVideo,
+} from '@shared/youtube';
+import { showEnhancerToast } from './toast';
 
 export type ScreenshotFormat = 'png' | 'webp';
 export type ScreenshotAction = 'both' | 'copy' | 'download';

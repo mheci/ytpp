@@ -5,7 +5,14 @@
  * Strict zero-footprint when OFF.
  */
 
-import { createEl, findPrimaryVideo, formatDuration, roundToPrecision } from './utils';
+import { domEl as createEl } from '@shared/dom';
+import {
+  createYouTubeLifecycleHub,
+  formatTimestamp as formatDuration,
+  getVideoElement as findPrimaryVideo,
+  roundToPrecision,
+  type YouTubeLifecycleHub,
+} from '@shared/youtube';
 
 export interface RemainingTimeConfig {
   enabled: boolean;
@@ -83,8 +90,14 @@ export class RemainingTimeController {
     this.render();
   };
 
-  constructor(config: RemainingTimeConfig) {
+  private readonly lifecycleHub: YouTubeLifecycleHub;
+  private readonly ownsLifecycleHub: boolean;
+  private unsubscribeNav: (() => void) | null = null;
+
+  constructor(config: RemainingTimeConfig, lifecycleHub?: YouTubeLifecycleHub) {
     this.config = { ...config };
+    this.ownsLifecycleHub = !lifecycleHub;
+    this.lifecycleHub = lifecycleHub ?? createYouTubeLifecycleHub();
   }
 
   public start(): void {
@@ -98,8 +111,9 @@ export class RemainingTimeController {
 
   private syncState(): void {
     if (!this.config.enabled) {
-      if (typeof window !== 'undefined' && this.listening) {
-        window.removeEventListener('yt-navigate-finish', this.onNavigate);
+      if (this.listening) {
+        this.unsubscribeNav?.();
+        this.unsubscribeNav = null;
         this.listening = false;
       }
       this.detachVideoListeners();
@@ -107,8 +121,8 @@ export class RemainingTimeController {
       return;
     }
 
-    if (typeof window !== 'undefined' && !this.listening) {
-      window.addEventListener('yt-navigate-finish', this.onNavigate);
+    if (!this.listening) {
+      this.unsubscribeNav = this.lifecycleHub.subscribe(() => this.onNavigate());
       this.listening = true;
     }
     this.attach();
@@ -231,9 +245,13 @@ export class RemainingTimeController {
   }
 
   public destroy(): void {
-    if (typeof window !== 'undefined' && this.listening) {
-      window.removeEventListener('yt-navigate-finish', this.onNavigate);
+    if (this.listening) {
+      this.unsubscribeNav?.();
+      this.unsubscribeNav = null;
       this.listening = false;
+    }
+    if (this.ownsLifecycleHub) {
+      this.lifecycleHub.destroy();
     }
     this.detachVideoListeners();
     this.removeBadge();
