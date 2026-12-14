@@ -69,7 +69,7 @@ export function getExtensionVersion(): string {
   } catch {
     // Ignore
   }
-  return '2.2.0';
+  return '2.2.1';
 }
 
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {

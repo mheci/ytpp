@@ -12,7 +12,7 @@ This document describes how to reproducibly build **YTPP - Nothing (YT)** from t
 
 1. Extract the source archive into a clean directory and enter it:
    ```bash
-   unzip ytpp-source-v2.2.0.zip -d ytpp-src
+   unzip ytpp-source-v2.2.1.zip -d ytpp-src
    cd ytpp-src
    ```
 

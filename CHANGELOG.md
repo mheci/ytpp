@@ -4,6 +4,19 @@ All notable changes to **YTPP - Prism for YouTube** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-12-14
+
+### Changed
+- **Extension Name Simplified to `YTPP`**: Updated manifest `name`, `action.default_title`, popup/dashboard page titles, About card, and release title to `YTPP`.
+- **Architecture Deepening (Pass 2)**:
+  - Unified the ISOLATED <-> MAIN cross-world bridge (`src/shared/bridge.ts`) with zero `@features/*` imports, routing `early.ts`, `QualityCodecController`, and `main-world-runtime.ts` through one `CrossWorldTransport` seam and fixing `targetQuality: 'auto'` active-feature predicate drift.
+  - Deepened `YouTubeLifecycleHub` (`src/shared/youtube.ts`) with lazy navigation/video observers and routed all 10 content controllers through one shared hub.
+  - Consolidated codec preset expansion, the all-3-codec safety guard, and quality lock transitions into `src/shared/playback-policy.ts`, and extracted the Spotlight Command Palette catalog into `src/features/enhancer/palette-commands.ts`.
+  - Removed shallow `src/features/enhancer/utils.ts` pass-throughs, duplicate SponsorBlock transport in `src/content/index.ts`, and orphaned `src/features/creative/av-lab.ts`.
+
+### Chore
+- **Renovate Auto-Merge**: Replaced `.github/dependabot.yml` with `renovate.json` configured for grouped non-major auto-merge with a 3-day release cooldown.
+
 ## [2.2.0] - 2026-12-12
 
 ### Fixed

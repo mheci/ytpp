@@ -20,7 +20,7 @@ async function flushUi(): Promise<void> {
   }
 }
 
-describe('PopupApp UI (v2.2.0 Nothing YT)', () => {
+describe('PopupApp UI (v2.2.1 Nothing YT)', () => {
   let container: HTMLDivElement;
   let currentSettings: YTPPSettings;
   let tabMessages: YTPPMessage[];
@@ -110,7 +110,7 @@ describe('PopupApp UI (v2.2.0 Nothing YT)', () => {
       runtime: {
         id: 'ytpp@ytpp.dev',
         getURL: (p: string) => `moz-extension://test/${p}`,
-        getManifest: () => ({ version: '2.2.0' }),
+        getManifest: () => ({ version: '2.2.1' }),
         sendMessage: vi.fn(async (msg: YTPPMessage) => {
           runtimeMessages.push(msg);
           switch (msg.type) {
