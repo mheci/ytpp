@@ -412,14 +412,25 @@ export function SponsorBlockView({
               <span>Private User ID</span>
             </label>
             <div style={{ display: 'flex', gap: '6px' }}>
-              <input
-                id="ytpp-sb-userid"
-                type={showUserId ? 'text' : 'password'}
-                class="ytpp-input ytpp-mono"
-                placeholder="Auto-generated on first vote/submit"
-                value={userIdDraft}
-                onInput={(e) => setUserIdDraft((e.currentTarget as HTMLInputElement).value)}
-              />
+              {showUserId ? (
+                <input
+                  id="ytpp-sb-userid"
+                  type="text"
+                  class="ytpp-input ytpp-mono"
+                  placeholder="Auto-generated on first vote/submit"
+                  value={userIdDraft}
+                  onInput={(e) => setUserIdDraft((e.currentTarget as HTMLInputElement).value)}
+                />
+              ) : (
+                <input
+                  id="ytpp-sb-userid"
+                  type="password"
+                  class="ytpp-input ytpp-mono"
+                  placeholder="Auto-generated on first vote/submit"
+                  value={userIdDraft}
+                  onInput={(e) => setUserIdDraft((e.currentTarget as HTMLInputElement).value)}
+                />
+              )}
               <button
                 type="button"
                 class="ytpp-btn ytpp-btn-icon"
