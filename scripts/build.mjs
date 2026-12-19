@@ -59,15 +59,17 @@ async function buildUiPages() {
     root: uiRoot,
     base: './',
     resolve: { alias: sharedAlias },
-    esbuild: {
-      jsx: 'automatic',
-      jsxImportSource: 'preact',
+    oxc: {
+      jsx: {
+        runtime: 'automatic',
+        importSource: 'preact',
+      },
     },
     build: {
       outDir: DIST_DIR,
       emptyOutDir: false,
       sourcemap: isWatchOrDev,
-      minify: isWatchOrDev ? false : 'esbuild',
+      minify: !isWatchOrDev,
       target: 'firefox128',
       rollupOptions: {
         input,
@@ -108,7 +110,7 @@ async function buildStandaloneScript(entryRelative, fileName, globalName) {
       outDir: DIST_DIR,
       emptyOutDir: false,
       sourcemap: isWatchOrDev,
-      minify: isWatchOrDev ? false : 'esbuild',
+      minify: !isWatchOrDev,
       target: 'firefox128',
       lib: {
         entry: entryPath,
