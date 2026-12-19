@@ -105,7 +105,9 @@ describe('Audio booster pure helpers & controller', () => {
         connect: vi.fn(),
       })),
     };
-    (window as unknown as { AudioContext: unknown }).AudioContext = vi.fn(() => mockCtx);
+    (window as unknown as { AudioContext: unknown }).AudioContext = vi.fn(function () {
+      return mockCtx;
+    });
 
     const ctrl = new AudioEnhancerController({ gainPercent: 45, nightMode: false, mono: false });
     ctrl.start();
